@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AeroLights
+  Copyright (c) 2026 Vinícius de Souza Bispo
+  SPDX-License-Identifier: LicenseRef-MIT-Attribution
+  see LICENSE file
+-->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.aerolights"
+          path="/org/gnome/shell/extensions/aerolights/">
+    <key name="enabled" type="b">
+      <default>true</default>
+      <summary>Draw buttons and shadows (master switch)</summary>
+    </key>
+
+    <!-- Buttons -->
+    <key name="button-size" type="i">
+      <range min="8" max="32"/>
+      <default>12</default>
+      <summary>Diameter of each button, in logical pixels</summary>
+    </key>
+    <key name="button-spacing" type="i">
+      <range min="0" max="40"/>
+      <default>8</default>
+      <summary>Gap between buttons, in logical pixels</summary>
+    </key>
+    <key name="margin-x" type="i">
+      <range min="0" max="200"/>
+      <default>8</default>
+      <summary>Distance from the window's side edge</summary>
+    </key>
+    <key name="margin-y" type="i">
+      <range min="0" max="200"/>
+      <default>8</default>
+      <summary>Distance from the window's top edge</summary>
+    </key>
+    <key name="offset-x" type="i">
+      <range min="-200" max="200"/>
+      <default>0</default>
+      <summary>Horizontal shift applied to every app</summary>
+    </key>
+    <key name="offset-y" type="i">
+      <range min="-200" max="200"/>
+      <default>0</default>
+      <summary>Vertical shift applied to every app</summary>
+    </key>
+    <key name="color-close" type="s">
+      <default>'#ff5f57'</default>
+      <summary>Close button color</summary>
+    </key>
+    <key name="color-minimize" type="s">
+      <default>'#febc2e'</default>
+      <summary>Minimize button color</summary>
+    </key>
+    <key name="color-maximize" type="s">
+      <default>'#28c840'</default>
+      <summary>Maximize button color</summary>
+    </key>
+    <key name="color-unfocused" type="s">
+      <default>'#8e8e93'</default>
+      <summary>Color of the buttons on unfocused windows</summary>
+    </key>
+    <key name="double-click" type="b">
+      <default>true</default>
+      <summary>Double-click on an app's drag strip maximizes or restores</summary>
+      <description>Only for apps whose profile has a drag strip. System title bars already do this.</description>
+    </key>
+
+    <!-- Shadow -->
+    <key name="shadow-enabled" type="b">
+      <default>true</default>
+      <summary>Draw a macOS-like window shadow</summary>
+    </key>
+    <key name="shadow-size" type="i">
+      <range min="8" max="80"/>
+      <default>48</default>
+      <summary>How far the shadow spreads, in logical pixels</summary>
+    </key>
+    <key name="shadow-offset" type="i">
+      <range min="0" max="40"/>
+      <default>16</default>
+      <summary>How far the shadow is shifted down</summary>
+    </key>
+    <key name="shadow-focused" type="i">
+      <range min="0" max="100"/>
+      <default>50</default>
+      <summary>Shadow strength on the focused window (percent)</summary>
+    </key>
+    <key name="shadow-unfocused" type="i">
+      <range min="0" max="100"/>
+      <default>24</default>
+      <summary>Shadow strength on the other windows (percent)</summary>
+    </key>
+
+    <!-- Genie -->
+    <key name="genie-enabled" type="b">
+      <default>true</default>
+      <summary>Genie effect when minimizing and restoring</summary>
+      <description>Ignored while Orla Dock is active with its own Genie effect.</description>
+    </key>
+    <key name="genie-duration" type="i">
+      <range min="100" max="1500"/>
+      <default>350</default>
+      <summary>Duration of the Genie effect, in milliseconds</summary>
+    </key>
+
+    <!-- Apps -->
+    <key name="profiles" type="s">
+      <default>'{}'</default>
+      <summary>Per-app profiles (JSON), on top of the built-in ones</summary>
+    </key>
+    <key name="ignored-apps" type="as">
+      <default>[]</default>
+      <summary>WM_CLASS or application IDs that never get buttons nor shadow</summary>
+    </key>
+
+    <!-- Written by the setup assistant -->
+    <key name="gtk-css" type="b">
+      <default>false</default>
+      <summary>The GTK style block is installed in ~/.config/gtk-*.0/gtk.css</summary>
+    </key>
+    <key name="gtk-css-flatpak" type="b">
+      <default>false</default>
+      <summary>Flatpak apps were allowed to read the GTK style</summary>
+    </key>
+    <key name="gtk-css-size" type="i">
+      <default>12</default>
+      <summary>Button size written in the GTK style block</summary>
+    </key>
+    <key name="gtk-css-spacing" type="i">
+      <default>8</default>
+      <summary>Button spacing written in the GTK style block</summary>
+    </key>
+    <key name="backups" type="s">
+      <default>'{}'</default>
+      <summary>What the assistant changed, to be able to revert it (JSON)</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,7 @@
+[
+  {"file": "screenshots/01-windows.png", "caption": "Focused and unfocused windows with the soft shadow"},
+  {"file": "screenshots/02-hover.png", "caption": "Symbols shown when the pointer is over the buttons"},
+  {"file": "screenshots/03-vscode.png", "caption": "Buttons exactly over the VS Code ones"},
+  {"file": "screenshots/04-genie.png", "caption": "The buttons follow the window through the Genie effect"},
+  {"file": "screenshots/05-preferences.png", "caption": "Preferences with a live preview"}
+]

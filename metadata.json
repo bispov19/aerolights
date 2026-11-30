@@ -1,0 +1,14 @@
+{
+  "uuid": "aerolights@bispov19",
+  "name": "AeroLights",
+  "description": "Traffic-light window buttons (close, minimize, maximize) drawn on top of every window, even the ones that draw their own title bar (Electron, Chromium, GTK4/libadwaita).\n\n• Per-app profiles and a setup assistant\n• Soft window shadow, stronger on the focused window\n• Optional Genie minimize effect, shared with Orla Dock\n• Works with Orla Dock, Soft Corners and Blur my Shell",
+  "shell-version": [
+    "51"
+  ],
+  "url": "https://github.com/bispov19/aerolights",
+  "author": "Vinícius de Souza Bispo",
+  "author-url": "https://github.com/bispov19",
+  "license": "LicenseRef-MIT-Attribution",
+  "settings-schema": "org.gnome.shell.extensions.aerolights",
+  "version-name": "0.1.0"
+}

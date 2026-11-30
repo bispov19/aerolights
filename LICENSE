@@ -1,0 +1,59 @@
+MIT License with Mandatory Attribution (LicenseRef-MIT-Attribution)
+
+Project: AeroLights
+Original repository: https://github.com/bispov19/aerolights
+
+Copyright (c) 2026 Vinícius de Souza Bispo
+
+This license is based on the MIT License, with additional conditions. It is
+NOT the standard MIT License.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+1. Scope. Conditions 2 to 5 apply to anyone who distributes or makes available
+   to others, by any means, a copy of the Software, a fork, a modified version,
+   or a project containing substantial portions of the Software (a
+   "Distribution"). Anyone who only uses the Software on their own computer,
+   modified or not, without distributing it or making it available to others,
+   does not have to do anything.
+
+2. Notices. Every Distribution must keep:
+   a) the notice "Copyright (c) 2026 Vinícius de Souza Bispo";
+   b) the copyright and license headers of the source files; and
+   c) the full text of this license.
+   Distributors may add their own copyright notices for their own changes.
+
+3. Visible credit. Every Distribution that is a fork, a modified version, or a
+   project containing substantial portions of the Software must show the
+   following credit, with a link to the original repository, in its README
+   and, if it has one, on the "About" screen of the extension or program:
+
+       Based on AeroLights by Vinícius de Souza Bispo
+       https://github.com/bispov19/aerolights
+
+   An unmodified copy meets this condition by keeping the README and the
+   "About" screen of the Software as they are.
+
+4. Statement of changes. Anyone who distributes a modified version must state
+   clearly, at least in its README, that the code was modified.
+
+5. No impersonation. A modified version, or a project containing substantial
+   portions of the Software, must not be presented as the original project,
+   nor suggest that it is made or endorsed by the original author.
+
+6. Non-compliance. Anyone who makes a Distribution without meeting the
+   conditions above has no permission under this license to use, copy,
+   modify, or distribute the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

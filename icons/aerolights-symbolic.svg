@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+<!--
+  AeroLights
+  Copyright (c) 2026 Vinícius de Souza Bispo
+  SPDX-License-Identifier: LicenseRef-MIT-Attribution
+  see LICENSE file
+-->
+  <path fill="currentColor" fill-rule="evenodd" d="M4.6 2.4h6.8a3.6 3.6 0 0 1 3.6 3.6v4a3.6 3.6 0 0 1 -3.6 3.6h-6.8a3.6 3.6 0 0 1 -3.6 -3.6v-4a3.6 3.6 0 0 1 3.6 -3.6zM4.6 4h6.8a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6.8a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2z"/>
+  <circle cx="5" cy="6.7" r="1.1" fill="currentColor"/>
+  <circle cx="8" cy="6.7" r="1.1" fill="currentColor"/>
+  <circle cx="11" cy="6.7" r="1.1" fill="currentColor"/>
+</svg>

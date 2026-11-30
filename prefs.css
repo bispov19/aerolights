@@ -1,0 +1,22 @@
+/* AeroLights
+ * Copyright (c) 2026 Vinícius de Souza Bispo
+ * SPDX-License-Identifier: LicenseRef-MIT-Attribution
+ * see LICENSE file
+ */
+
+/* Top card of the "About" page. */
+.about-hero {
+    padding: 32px 24px 28px;
+    border-radius: 16px;
+    border: 1px solid #2dd4bf;
+    /* O fundo dos cards do libadwaita: um pouco mais claro que a janela. */
+    background-color: var(--card-bg-color);
+    /* Um brilho turquesa bem leve em volta da borda. */
+    box-shadow: 0 0 0 3px alpha(#2dd4bf, 0.12);
+}
+
+/* Fundo da prévia dos botões e da sombra. */
+.aerolights-preview {
+    border-radius: 16px;
+    background: linear-gradient(135deg, #5b7fa6, #7a6aa8 60%, #b4788f);
+}

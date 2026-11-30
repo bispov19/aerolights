@@ -1,0 +1,545 @@
+// AeroLights
+// Copyright (c) 2026 Vinícius de Souza Bispo
+// SPDX-License-Identifier: LicenseRef-MIT-Attribution
+// see LICENSE file
+//
+// Testes do AeroLights, rodando DENTRO de um GNOME Shell descartável
+// (scripts/test-shell.sh). Cada verificação imprime ALTEST PASS/FAIL.
+
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+const UUID = 'aerolights@bispov19';
+const ORLA = 'orla-dock@viniciusbispo19';
+const OUT = GLib.getenv('AL_OUT');
+const ONLY = (GLib.getenv('AL_ONLY') ?? '').split(',').filter(s => s);
+
+const sleep = ms => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+    r();
+    return GLib.SOURCE_REMOVE;
+}));
+const log = (...a) => console.log('ALTEST', a.join(' '));
+const check = (ok, what, detail = '') => log(ok ? 'PASS' : 'FAIL', what, ok ? '' : detail);
+const waitFor = async (fn, ms = 8000) => {
+    for (let t = 0; t < ms; t += 50) {
+        if (fn())
+            return true;
+        await sleep(50);
+    }
+    return !!fn();
+};
+const manager = () => Main.extensionManager.lookup(UUID)?.stateObj?._manager ?? null;
+const settings = () => Main.extensionManager.lookup(UUID).stateObj.getSettings();
+const deco = w => manager()?.decorationFor(w.get_compositor_private());
+
+async function shot(name) {
+    const file = Gio.File.new_for_path(`${OUT}/${name}.png`);
+    const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
+    await new Promise(r => new Shell.Screenshot().screenshot(false, stream, (o, res) => {
+        o.screenshot_finish(res);
+        r();
+    }));
+    stream.close(null);
+}
+
+class Mouse {
+    constructor() {
+        this._dev = global.stage.context.get_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    }
+
+    async move(x, y) {
+        this._dev.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+        await sleep(90);
+    }
+
+    async press(down) {
+        this._dev.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY,
+            down ? Clutter.ButtonState.PRESSED : Clutter.ButtonState.RELEASED);
+        await sleep(40);
+    }
+
+    async click(x, y) {
+        await this.move(x, y);
+        await this.press(true);
+        await this.press(false);
+        await sleep(150);
+    }
+
+    async doubleClick(x, y) {
+        await this.move(x, y);
+        for (let i = 0; i < 2; i++) {
+            await this.press(true);
+            await this.press(false);
+        }
+        await sleep(400);
+    }
+}
+
+async function spawn(argv, match = null, env = {}) {
+    const before = new Set(global.get_window_actors().map(a => a.meta_window));
+    const l = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
+    l.setenv('WAYLAND_DISPLAY', GLib.getenv('AL_WAYLAND'), true);
+    l.setenv('XDG_SESSION_TYPE', 'wayland', true);
+    l.setenv('XDG_CURRENT_DESKTOP', 'GNOME', true);
+    l.setenv('GTK_A11Y', 'none', true);
+    for (const [k, v] of Object.entries(env))
+        l.setenv(k, v, true);
+    const proc = l.spawnv(argv);
+    let win = null;
+    await waitFor(() => {
+        win = global.get_window_actors().map(a => a.meta_window).find(w =>
+            !before.has(w) && !w.is_override_redirect() && w.get_frame_rect().width > 50 &&
+            (match ? match(w) : w.get_window_type() === Meta.WindowType.NORMAL));
+        return win;
+    }, 25000);
+    await sleep(1200);
+    if (Main.overview.visible) {
+        Main.overview.hide();
+        await sleep(600);
+    }
+    return {proc, win};
+}
+const editor = () => spawn(['gnome-text-editor', '--standalone']);
+
+/** Centro de um botão na tela. */
+function center(w, kind) {
+    const light = deco(w)._lights.lights.find(l => l.kind === kind);
+    const b = light.get_transformed_extents();
+    return [b.origin.x + b.size.width / 2, b.origin.y + b.size.height / 2];
+}
+
+function countActors() {
+    let n = 0;
+    const walk = a => {
+        if (a.name?.startsWith('aerolights'))
+            n++;
+        a.get_children().forEach(walk);
+    };
+    walk(global.stage);
+    return n;
+}
+const deforms = w => w.get_compositor_private().get_effects()
+    .filter(e => e instanceof Clutter.DeformEffect);
+
+const tests = {
+    async basics(mouse) {
+        const {proc, win} = await editor();
+        win.move_resize_frame(true, 200, 120, 900, 560);
+        await sleep(700);
+        const d = deco(win);
+        check(!!d?._lights, 'janela GTK ganhou botões');
+        const f = win.get_frame_rect();
+        const [cx, cy] = center(win, 'close');
+        check(Math.abs(cx - f.x - 23) <= 1 && Math.abs(cy - f.y - 23) <= 1,
+            'vermelho em cima do botão nativo', `${cx - f.x},${cy - f.y}`);
+        check(d._shadow?.visible && d._shadow.opacity > 0, 'sombra ligada');
+
+        await mouse.move(...center(win, 'minimize'));
+        await sleep(300);
+        check(d._lights.lights.every(l => l._glyph.opacity === 255), 'hover mostra os 3 símbolos');
+        await shot('hover');
+        await mouse.move(f.x + 450, f.y + 300);
+        await sleep(400);
+        check(d._lights.lights.every(l => l._glyph.opacity === 0), 'sair esconde os símbolos');
+
+        await mouse.click(...center(win, 'maximize'));
+        await sleep(700);
+        check(win.is_maximized(), 'verde maximiza');
+        check(d._shadow.opacity === 0, 'sem sombra quando maximizada');
+        await shot('maximized');
+        await mouse.click(...center(win, 'maximize'));
+        await sleep(700);
+        check(!win.is_maximized(), 'verde restaura');
+
+        // Fora dos botões o clique é do app: duplo clique na barra do GTK.
+        const f2 = win.get_frame_rect();
+        await mouse.doubleClick(f2.x + 640, f2.y + 22);
+        check(await waitFor(() => win.is_maximized(), 2500), 'duplo clique na barra do sistema maximiza');
+        await mouse.doubleClick(640, win.get_frame_rect().y + 22);
+        check(await waitFor(() => !win.is_maximized(), 2500), 'duplo clique na barra do sistema restaura');
+        await sleep(600);
+
+        // Arrastar a barra logo ao lado do grupo move a janela.
+        const f3 = win.get_frame_rect();
+        const right = center(win, 'maximize')[0] + 12 + 4;
+        await mouse.move(f3.x + 640, f3.y + 22);
+        await mouse.press(true);
+        for (let i = 1; i <= 8; i++)
+            await mouse.move(f3.x + 640 + i * 10, f3.y + 22 + i * 5);
+        await mouse.press(false);
+        await sleep(400);
+        check(win.get_frame_rect().x > f3.x + 20, 'arrastar a barra move a janela', `${right}`);
+        const [mx] = center(win, 'close');
+        check(Math.abs(mx - win.get_frame_rect().x - 23) <= 1, 'botões seguem a janela');
+
+        win.make_fullscreen();
+        await sleep(700);
+        check(!d._lights.visible && d._shadow.opacity === 0, 'tela cheia esconde tudo');
+        win.unmake_fullscreen();
+        await sleep(700);
+        check(d._lights.visible, 'botões voltam depois da tela cheia');
+
+        const other = await editor();
+        other.win.move_resize_frame(true, 700, 300, 700, 480);
+        await sleep(600);
+        check(!d._lights._focused, 'janela sem foco fica cinza');
+        check(deco(other.win)._lights._focused, 'janela com foco fica colorida');
+        check(d._shadow.opacity < deco(other.win)._shadow.opacity, 'sombra mais fraca sem foco');
+        await shot('two-windows');
+
+        other.win.change_workspace_by_index(1, true);
+        await sleep(400);
+        check(!deco(other.win)._lights.mapped, 'botões somem com a janela em outro workspace');
+        other.win.change_workspace_by_index(0, false);
+        await sleep(400);
+        Main.overview.show();
+        await sleep(1200);
+        await shot('overview');
+        Main.overview.hide();
+        await sleep(900);
+
+        Main.activateWindow(other.win);
+        await sleep(500);
+        await mouse.click(...center(other.win, 'close'));
+        check(await waitFor(() => !global.get_window_actors().some(a => a.meta_window === other.win), 4000),
+            'vermelho fecha');
+        Main.activateWindow(win);
+        await sleep(400);
+        await mouse.click(...center(win, 'minimize'));
+        check(await waitFor(() => win.minimized, 3000), 'amarelo minimiza');
+        proc.force_exit();
+        other.proc.force_exit();
+        await sleep(800);
+    },
+
+    async genie() {
+        const {proc, win} = await editor();
+        win.move_resize_frame(true, 300, 120, 800, 520);
+        await sleep(600);
+        const orlaOn = !!Main.extensionManager.lookup(ORLA);
+        const orla = orlaOn ? Main.extensionManager.lookup(ORLA).stateObj.getSettings() : null;
+        const run = async (name = null) => {
+            let max = 0;
+            const names = new Set();
+            const watch = async ms => {
+                for (let t = 0; t < ms; t += 25) {
+                    const list = deforms(win);
+                    max = Math.max(max, list.length);
+                    list.forEach(e => names.add(e.name));
+                    await sleep(25);
+                }
+            };
+            win.minimize();
+            if (name) {
+                await watch(520);
+                await shot(name);
+                await watch(1200);
+            }
+            await watch(800);
+            const minimized = win.minimized && !win.get_compositor_private().visible;
+            win.unminimize();
+            await watch(1400);
+            return {max, names: [...names].join(), minimized};
+        };
+        const d = deco(win);
+        // Devagar na primeira vez, para a captura pegar o meio do caminho.
+        (orla ?? settings()).set_int(orla ? 'minimize-duration' : 'genie-duration', 1000);
+        let r = await run(`genie-${orlaOn ? 'orla' : 'alone'}`);
+        (orla ?? settings()).reset(orla ? 'minimize-duration' : 'genie-duration');
+        const mine = 'aerolights-genie', theirs = 'orla-genie';
+        check(r.max === 1 && r.names === (orlaOn ? theirs : mine),
+            `genie ${orlaOn ? 'só da Orla Dock' : 'do AeroLights sozinho'}`, JSON.stringify(r));
+        check(r.minimized, 'janela terminou minimizada');
+        await sleep(500);
+        check(d._shadow.opacity > 0 && !win.minimized, 'sombra voltou depois do genie', `${d._shadow.opacity}`);
+
+        if (orlaOn) {
+            orla.set_enum('minimize-effect', 1);
+            r = await run();
+            check(r.max === 1 && r.names === mine, 'Orla em Escala: genie do AeroLights assume', JSON.stringify(r));
+            settings().set_boolean('genie-enabled', false);
+            r = await run();
+            check(r.max === 0, 'os dois desligados: nenhum genie', JSON.stringify(r));
+            settings().reset('genie-enabled');
+            orla.reset('minimize-effect');
+        } else {
+            settings().set_boolean('genie-enabled', false);
+            r = await run();
+            check(r.max === 0, 'genie desligado: animação do GNOME', JSON.stringify(r));
+            await sleep(400);
+            check(d._shadow.opacity > 0, 'sombra voltou depois da animação do GNOME');
+            settings().reset('genie-enabled');
+        }
+        proc.force_exit();
+        await sleep(800);
+    },
+
+    async dialogs() {
+        const {proc, win} = await spawn(['gjs', '-m', `${GLib.getenv('AL_TESTS')}/fixture.js`]);
+        await sleep(800);
+        const all = global.get_window_actors().map(a => a.meta_window)
+            .filter(w => w.get_title()?.startsWith('AL '));
+        const dialog = all.find(w => w.get_title() === 'AL dialog');
+        check(!!deco(win) && !!dialog, 'janela e diálogo abertos', all.map(w => w.get_title()).join());
+        check(dialog && !deco(dialog)?._lights, 'diálogo modal não ganha botões');
+        const main = all.find(w => w.get_title() === 'AL main');
+        check(!!main && !!deco(main)?._lights, 'janela normal ganha botões');
+        proc.force_exit();
+        await sleep(800);
+    },
+
+    async strip(mouse) {
+        settings().set_string('profiles', JSON.stringify({
+            'org.gnome.texteditor': {strip: 300, corner: 'left'},
+        }));
+        const {proc, win} = await editor();
+        win.move_resize_frame(true, 200, 120, 900, 560);
+        await sleep(600);
+        const d = deco(win);
+        check(!!d._strip, 'perfil com faixa cria a faixa');
+        const b = d._strip.get_transformed_extents();
+        const [x, y] = [b.origin.x + 200, b.origin.y + 15];
+        await mouse.doubleClick(x, y);
+        check(win.is_maximized(), 'duplo clique na faixa maximiza');
+        await sleep(600);
+        const b2 = d._strip.get_transformed_extents();
+        await mouse.doubleClick(b2.origin.x + 200, b2.origin.y + 15);
+        check(await waitFor(() => !win.is_maximized(), 2000), 'duplo clique na faixa restaura');
+        await sleep(900);
+        const f = win.get_frame_rect();
+        const b3 = d._strip.get_transformed_extents();
+        const [sx, sy] = [b3.origin.x + 200, b3.origin.y + 15];
+        await mouse.move(sx, sy);
+        await mouse.press(true);
+        for (let i = 1; i <= 8; i++)
+            await mouse.move(sx + i * 10, sy + i * 6);
+        await mouse.press(false);
+        await sleep(500);
+        check(win.get_frame_rect().x > f.x + 20, 'arrastar a faixa move a janela',
+            `${f.x} → ${win.get_frame_rect().x}`);
+        settings().reset('profiles');
+        proc.force_exit();
+        await sleep(800);
+    },
+
+    async profiles() {
+        const {proc, win} = await editor();
+        await sleep(500);
+        const set = p => settings().set_string('profiles', JSON.stringify({'org.gnome.texteditor': p}));
+        set({mode: 'off'});
+        await sleep(200);
+        check(!deco(win)._lights && deco(win)._shadow, 'perfil "off": sem botões, com sombra');
+        set({corner: 'right', dx: 5});
+        await sleep(300);
+        const f = win.get_frame_rect();
+        check(center(win, 'close')[0] > f.x + f.width / 2, 'perfil à direita');
+        settings().reset('profiles');
+        settings().set_strv('ignored-apps', ['org.gnome.TextEditor']);
+        await sleep(200);
+        check(!deco(win)._lights && !deco(win)._shadow, 'app ignorado: nada');
+        settings().reset('ignored-apps');
+        settings().set_boolean('enabled', false);
+        await sleep(200);
+        check(countActors() === 0, 'desligar tudo remove os atores');
+        settings().reset('enabled');
+        await sleep(200);
+        check(!!deco(win)._lights, 'ligar de novo recria');
+        proc.force_exit();
+        await sleep(800);
+    },
+
+    async monitors(mouse) {
+        const n = Main.layoutManager.monitors.length;
+        if (n < 2) {
+            log('INFO um monitor só; pulando');
+            return;
+        }
+        const scales = (GLib.getenv('AL_SCALES') ?? '').split(',').filter(x => x);
+        if (scales.length) {
+            const argv = ['gdctl', 'set'];
+            scales.forEach((scale, i) => argv.push('--logical-monitor',
+                ...i === 0 ? ['--primary'] : ['--right-of', `Meta-${i - 1}`],
+                '--monitor', `Meta-${i}`, '--scale', scale));
+            const p = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDERR_PIPE);
+            const err = await new Promise(r => p.communicate_utf8_async(null, null,
+                (o, res) => r(o.communicate_utf8_finish(res)[2])));
+            if (err)
+                log('INFO gdctl:', err.trim().split('\n').at(-1));
+            await sleep(3000);
+        }
+        const {proc, win} = await editor();
+        for (let i = 0; i < n; i++) {
+            const m = Main.layoutManager.monitors[i];
+            win.move_to_monitor(i);
+            win.move_resize_frame(true, m.x + 60, m.y + 80, 700, 460);
+            await sleep(800);
+            const f = win.get_frame_rect();
+            const [cx, cy] = center(win, 'close');
+            check(Math.abs(cx - f.x - 23) <= 1 && Math.abs(cy - f.y - 23) <= 1,
+                `monitor ${i} (escala ${global.display.get_monitor_scale(i)}): posição certa`, `${cx - f.x},${cy - f.y}`);
+            await mouse.click(...center(win, 'maximize'));
+            await sleep(700);
+            check(win.is_maximized() && win.get_monitor() === i, `monitor ${i}: clique certo`);
+            win.unmaximize();
+            await sleep(500);
+            await shot(`monitor-${i}`);
+        }
+        proc.force_exit();
+        await sleep(800);
+    },
+
+    async leaks() {
+        const before = countActors();
+        for (let i = 0; i < 4; i++) {
+            const {proc, win} = await editor();
+            win.delete(global.get_current_time());
+            await waitFor(() => !global.get_window_actors().some(a => a.meta_window === win), 4000);
+            proc.force_exit();
+        }
+        await sleep(600);
+        check(countActors() === before, 'nenhum ator sobra ao fechar janelas', `${before} → ${countActors()}`);
+        const known = new Set(global.get_window_actors());
+        check([...manager()._decorations.keys()].every(a => known.has(a)), 'nenhuma janela fechada fica na lista');
+    },
+
+    async apps() {
+        const list = JSON.parse(GLib.getenv('AL_APPS') || '[]');
+        if (GLib.getenv('AL_RAW')) {
+            // Só para medir os botões nativos: sem os nossos por cima.
+            settings().set_boolean('enabled', false);
+        }
+        for (const {name, argv, env, wait, click, cls, profiles} of list) {
+            if (profiles)
+                settings().set_string('profiles', JSON.stringify(profiles));
+            else
+                settings().reset('profiles');
+            let r;
+            try {
+                r = await spawn(argv, null, env);
+            } catch (e) {
+                check(false, `app ${name}: abrir`, e.message);
+                continue;
+            }
+            if (!r.win) {
+                check(false, `app ${name}: a janela não abriu`);
+                continue;
+            }
+            await sleep(wait ?? 2500);
+            const pick = () => {
+                const all = global.get_window_actors().map(a => a.meta_window);
+                return all.find(w => cls && w.get_wm_class() === cls && w.resizeable) ??
+                    global.display.focus_window ?? r.win;
+            };
+            let w = pick();
+            if (click) {
+                const f = w.get_frame_rect();
+                await new Mouse().click(f.x + click[0] * f.width, f.y + click[1] * f.height);
+                await sleep(5000);
+                w = pick();
+            }
+            if (w.is_maximized())
+                w.unmaximize();
+            await sleep(500);
+            w.move_resize_frame(true, 100, 100, 1000, 620);
+            await sleep(1000);
+            const d = deco(w), f = w.get_frame_rect();
+            log('INFO', name, `cls=${w.get_wm_class()} x11=${w.get_client_type() === Meta.WindowClientType.X11}`,
+                `gtk=${w.get_gtk_application_id()} sandbox=${w.get_sandboxed_app_id()}`,
+                `frame=${f.x},${f.y},${f.width}x${f.height}`,
+                d?._layout ? `layout=${JSON.stringify(d._layout)}` : 'sem botões');
+            Main.activateWindow(w);
+            await sleep(500);
+            if (GLib.getenv('AL_RAW')) {
+                await shot(`raw-${name}`);
+                for (const a of global.get_window_actors())
+                    a.meta_window.delete(global.get_current_time());
+                await sleep(1500);
+                r.proc.force_exit();
+                continue;
+            }
+            Main.activateWindow(w);
+            await sleep(400);
+            if (GLib.getenv('AL_DEBUG')) {
+                const a = w.get_compositor_private();
+                const v = a.get_paint_volume();
+                log('INFO debug', a.get_effects().map(e => `${e.name}:${e.enabled}`).join(), v ? `${v.get_origin().x},${v.get_origin().y} ${v.get_width()}x${v.get_height()}` : 'sem volume',
+                    `ator ${a.width}x${a.height}`, a.get_children().map(c => `${c.name ?? c.constructor.name} ${c.x},${c.y}`).join(' | '), 'clip', a.has_clip, 'r', a.get_parent()?.name);
+            }
+            check(!!d?._lights?.visible && d._lights.mapped, `app ${name}: botões na tela`);
+            await shot(`app-${name}`);
+            const mouse = new Mouse();
+            await mouse.click(...center(w, 'maximize'));
+            await sleep(900);
+            check(w.is_maximized(), `app ${name}: clique no verde maximiza`);
+            await shot(`app-${name}-max`);
+            await mouse.click(...center(w, 'close'));
+            const closed = await waitFor(() => !global.get_window_actors().some(a => a.meta_window === w), 4000);
+            check(closed, `app ${name}: clique no vermelho fecha`);
+            for (const a of global.get_window_actors())
+                a.meta_window.delete(global.get_current_time());
+            await sleep(1200);
+            r.proc.force_exit();
+            await sleep(500);
+        }
+    },
+
+    async disable() {
+        const {proc, win} = await editor();
+        check(countActors() > 0, 'há atores com a extensão ligada');
+        Main.extensionManager.disableExtension(UUID);
+        await sleep(600);
+        check(countActors() === 0, 'disable() remove todos os atores');
+        check(deforms(win).length === 0, 'disable() não deixa efeitos');
+        Main.extensionManager.enableExtension(UUID);
+        await sleep(800);
+        check(!!deco(win)?._lights, 'enable() de novo funciona');
+        proc.force_exit();
+    },
+};
+
+export default class AeroLightsTests extends Extension {
+    enable() {
+        this._run().catch(e => log('FAIL exceção', e, e.stack)).finally(() => {
+            log('DONE');
+            global.context.terminate();
+        });
+    }
+
+    disable() {}
+
+    async _run() {
+        await sleep(5000);
+        await waitFor(() => {
+            if (Main.overview.visible && !Main.overview.animationInProgress)
+                Main.overview.hide();
+            return !Main.overview.visible;
+        });
+        await sleep(800);
+        const ext = Main.extensionManager.lookup(UUID);
+        check(!!manager(), 'extensão ligada', ext?.error ?? '');
+        for (const e of [ORLA, 'soft-corners@viniciusbispo19', 'blur-my-shell@aunetx']) {
+            const other = Main.extensionManager.lookup(e);
+            if (other)
+                log('INFO', e, 'estado', other.state, other.error ?? '');
+        }
+        const mouse = new Mouse();
+        await mouse.move(400, 500);
+        for (const [name, fn] of Object.entries(tests)) {
+            if (ONLY.length ? !ONLY.includes(name) : name === 'apps')
+                continue;
+            log('INFO ---', name);
+            try {
+                await fn(mouse);
+            } catch (e) {
+                check(false, `${name}: exceção ${e}`, e.stack);
+            }
+        }
+    }
+}
