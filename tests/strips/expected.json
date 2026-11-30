@@ -1,0 +1,12 @@
+{
+  "brave-left": {"side": "left", "cy": 20, "pitch": 32},
+  "claude-left": {"side": "left", "cy": 18, "pitch": 37},
+  "firefox-left": {"side": "left", "cy": 18, "pitch": 37},
+  "gtk3-left": {"side": "left", "cy": 23.5, "pitch": 40},
+  "textedit-left": {"side": "left", "cy": 23, "pitch": 37},
+  "vscode-left": {"side": "left", "cy": 17.5, "pitch": 32},
+  "x11-left": {"side": "left", "cy": 19, "pitch": 36},
+  "discord-right": {"side": "right", "cy": 16, "pitch": 36},
+  "discord-left": {"side": "left", "cy": null},
+  "vscode-right": {"side": "right", "cy": null}
+}

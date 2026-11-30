@@ -11,8 +11,9 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {cssBlock, hasBlock, removeBlock, withBlock} from './gtkCss.js';
+import {GLYPH_DIR, cssBlock, hasBlock, removeBlock, withBlock} from './gtkCss.js';
 import {getRaw, removeKey, setRaw} from './jsonc.js';
+import {KINDS, glyphSvg} from '../lib/metrics.js';
 import {parseProfiles} from '../lib/profiles.js';
 
 const BUTTON_LAYOUT = 'close,minimize,maximize:';
@@ -76,20 +77,6 @@ export class Assistant {
         else
             all[name] = value;
         this.settings.set_string('backups', JSON.stringify(all));
-    }
-
-    setProfileMode(key, mode) {
-        const all = parseProfiles(this.settings.get_string('profiles'));
-        const profile = {...all[key] ?? {}};
-        if (mode === null)
-            delete profile.mode;
-        else
-            profile.mode = mode;
-        if (Object.keys(profile).length)
-            all[key] = profile;
-        else
-            delete all[key];
-        this.settings.set_string('profiles', JSON.stringify(all));
     }
 
     // ---------- Sistema: botões nativos à esquerda ----------
@@ -164,12 +151,16 @@ export class Assistant {
         const s = this.settings;
         return cssBlock({
             size: s.get_int('button-size'),
-            spacing: s.get_int('button-spacing'),
+            gap: s.get_int('button-spacing'),
             close: s.get_string('color-close'),
             minimize: s.get_string('color-minimize'),
             maximize: s.get_string('color-maximize'),
-            unfocused: s.get_string('color-unfocused'),
+            gray: s.get_string('color-unfocused'),
         }, version);
+    }
+
+    _glyphPath(cssPath, kind) {
+        return join(GLib.path_get_dirname(cssPath), GLYPH_DIR, `${kind}.svg`);
     }
 
     applyGtk() {
@@ -181,12 +172,11 @@ export class Assistant {
                 if (copy)
                     changes.push(`cópia de segurança: ${copy}`);
             }
+            for (const kind of KINDS)
+                writeText(this._glyphPath(path, kind), glyphSvg(kind));
             writeText(path, withBlock(text ?? '', this._gtkBlock(version)));
             changes.push(`${path}: bloco do AeroLights ${text === null ? '(arquivo criado)' : ''}`.trim());
         }
-        this.settings.set_int('gtk-css-size', this.settings.get_int('button-size'));
-        this.settings.set_int('gtk-css-spacing', this.settings.get_int('button-spacing'));
-        this.settings.set_boolean('gtk-css', true);
         return changes;
     }
 
@@ -201,9 +191,20 @@ export class Assistant {
                 writeText(path, clean);
             else
                 Gio.File.new_for_path(path).delete(null);
+            // Só os três arquivos que criamos, e a pasta se ficar vazia.
+            const dir = Gio.File.new_for_path(this._glyphPath(path, 'close')).get_parent();
+            for (const kind of KINDS) {
+                const file = Gio.File.new_for_path(this._glyphPath(path, kind));
+                if (file.query_exists(null))
+                    file.delete(null);
+            }
+            try {
+                dir.delete(null);
+            } catch {
+                // não existe ou tem arquivos de outra pessoa: fica
+            }
             changes.push(`${path}: bloco removido`);
         }
-        this.settings.set_boolean('gtk-css', false);
         return changes;
     }
 
@@ -241,7 +242,6 @@ export class Assistant {
             changes.push(`cópia de segurança: ${copy}`);
         writeText(path, next);
         this._setBackup(`vscode:${path}`, {before});
-        this.setProfileMode('vscode', 'native');
         changes.push(`${path}`, `${TITLE_KEY}: ${before ?? '(padrão: "custom")'} → "native"`);
         return changes;
     }
@@ -254,7 +254,6 @@ export class Assistant {
         writeText(path, saved.before === null
             ? removeKey(text, TITLE_KEY) : setRaw(text, TITLE_KEY, saved.before));
         this._setBackup(`vscode:${path}`, null);
-        this.setProfileMode('vscode', null);
         return [`${path}`, `${TITLE_KEY}: "native" → ${saved.before ?? '(padrão)'}`];
     }
 

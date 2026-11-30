@@ -29,11 +29,6 @@
       <default>8</default>
       <summary>Distance from the window's side edge</summary>
     </key>
-    <key name="margin-y" type="i">
-      <range min="0" max="200"/>
-      <default>8</default>
-      <summary>Distance from the window's top edge</summary>
-    </key>
     <key name="offset-x" type="i">
       <range min="-200" max="200"/>
       <default>0</default>
@@ -45,20 +40,20 @@
       <summary>Vertical shift applied to every app</summary>
     </key>
     <key name="color-close" type="s">
-      <default>'#ff5f57'</default>
+      <default>'#FF5F57'</default>
       <summary>Close button color</summary>
     </key>
     <key name="color-minimize" type="s">
-      <default>'#febc2e'</default>
+      <default>'#FEBC2E'</default>
       <summary>Minimize button color</summary>
     </key>
     <key name="color-maximize" type="s">
-      <default>'#28c840'</default>
+      <default>'#28C840'</default>
       <summary>Maximize button color</summary>
     </key>
     <key name="color-unfocused" type="s">
-      <default>'#8e8e93'</default>
-      <summary>Color of the buttons on unfocused windows</summary>
+      <default>''</default>
+      <summary>Color of the buttons on unfocused windows (empty: light or dark gray, following the app)</summary>
     </key>
     <key name="double-click" type="b">
       <default>true</default>
@@ -114,22 +109,15 @@
       <summary>WM_CLASS or application IDs that never get buttons nor shadow</summary>
     </key>
 
-    <!-- Written by the setup assistant -->
-    <key name="gtk-css" type="b">
+    <key name="debug-geometry" type="b">
       <default>false</default>
-      <summary>The GTK style block is installed in ~/.config/gtk-*.0/gtk.css</summary>
+      <summary>Draw the measured geometry on top of the windows</summary>
     </key>
+
+    <!-- Written by the setup assistant -->
     <key name="gtk-css-flatpak" type="b">
       <default>false</default>
       <summary>Flatpak apps were allowed to read the GTK style</summary>
-    </key>
-    <key name="gtk-css-size" type="i">
-      <default>12</default>
-      <summary>Button size written in the GTK style block</summary>
-    </key>
-    <key name="gtk-css-spacing" type="i">
-      <default>8</default>
-      <summary>Button spacing written in the GTK style block</summary>
     </key>
     <key name="backups" type="s">
       <default>'{}'</default>

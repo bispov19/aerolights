@@ -18,7 +18,7 @@ AeroLights is a native GNOME Shell extension that draws close, minimize and maxi
 
 The buttons are children of the window itself, so they follow it while it moves, resizes, changes workspace and minimizes. They turn gray on unfocused windows, show their symbols when the pointer is over the group, and only react inside the buttons: dragging and clicking the rest of the title bar still belongs to the app.
 
-Built-in profiles place the buttons exactly over the native ones of each app. A setup assistant can switch VS Code to the system title bar, style GTK apps so the space matches, and undo everything it changed.
+The app's own controls are found by looking at its title bar and hidden behind a live copy of the bar's own background, so they never show through and never react. The buttons sit in the space they leave, centered on the bar, with the same size and spacing in every app and at any screen scale. GTK apps draw the same buttons themselves, through CSS.
 
 A soft shadow, stronger on the focused window, and an optional Genie minimize effect complete the look. The Genie is the one from Orla Dock, and the two never run at the same time. AeroLights works together with Orla Dock, Soft Corners and Blur my Shell.
 
@@ -30,26 +30,32 @@ Botões de janela no estilo do macOS (fechar, minimizar, maximizar) por cima de 
 
 ## Recursos
 
-- **Botões em qualquer janela**, presos ao ator dela: seguem movimento, redimensionamento, workspaces, Visão Geral e o genie. Somem em tela cheia. Menus, diálogos e telas de abertura ficam de fora.
-- **Como no macOS:** cinza sem foco, coloridos com foco, símbolos nos três ao passar o mouse.
-- **Perfis por aplicativo:** modo, canto, deslocamento, tamanho e espaçamento. Prontos para VS Code, Discord, Brave, Chromium/Chrome e Firefox.
-- **Assistente** com desfazer para GTK/libadwaita, VS Code e os botões nativos à esquerda; instruções para Flatpak, Chromium e Discord.
+- **Os mesmos botões em todas as janelas:** 12 px, 8 px de espaço, 8 px de margem, centrados na barra. Medidas e cores moram em `lib/metrics.js`.
+- **Como no macOS:** cinza sem foco (claro ou escuro, seguindo a barra do app), símbolos só com o mouse no grupo.
+- **Controles do app escondidos**, sem restos e sem clique, em qualquer posição, escala ou tema.
+- **Perfis por aplicativo**, lista de ignorados, assistente com desfazer e modo de depuração.
 - **Sombra** suave, mais forte na janela com foco.
 - **Genie** igual ao da Orla Dock. Com o Gênio da Orla ativo, o daqui fica parado.
 
-## O que cada app faz
+## Como cada janela é tratada
 
-| App | Modo | Testado |
+A decisão fica num lugar só, `lib/strategy.js`:
+
+| Janela | Estratégia | Testado |
 | --- | --- | --- |
-| Arquivos, Configurações, Terminal (Ptyxis), Editor de Texto | nativo + AeroLights | sim |
-| Flatpak (Extension Manager) | nativo + AeroLights | sim |
-| Janelas X11 com moldura do sistema | nativo + AeroLights | sim |
-| VS Code 1.148 | forçado; nativo pelo assistente | sim, nos dois |
-| Brave Origin 1.100 | forçado; nativo só via XWayland | sim, nos dois |
-| Firefox | forçado | sim |
-| Discord | forçado | só na tela de login |
-| Chromium / Chrome | forçado (mesma geometria do Brave) | não instalado na máquina de teste |
-| Snap | detectado pelo tipo de janela | não instalado na máquina de teste |
+| GTK4/libadwaita (Arquivos, Configurações, Terminal…) | `css`: o GTK desenha os botões | sim |
+| GTK3 | `css` | sim |
+| Moldura X11 do sistema (Spotify, Brave via XWayland) | `css` | sim |
+| GTK sem acesso ao gtk.css (Flatpak sem permissão) | `overlay` com máscara | sim |
+| VS Code, barra própria e nativa | `overlay` com máscara | sim |
+| Brave, abas horizontais e verticais | `overlay` com máscara | sim |
+| Claude Desktop, Firefox | `overlay` com máscara | sim |
+| Discord | `overlay`, máscara à direita | tela de login |
+| Qualquer outro | `overlay`, máscara se houver o que esconder | |
+
+**Como os controles são achados** (`lib/detect.js`): o compositor só vê um retângulo, então o topo da janela é lido e procuramos três símbolos no mesmo passo, um deles um traço. A leitura acontece quando a janela muda (tamanho, estado, escala, monitor, tema) e, com intervalo mínimo, quando o app redesenha. Uma medida só vale como firme depois de duas leituras iguais.
+
+**Como são escondidos** (`lib/nativeMask.js`): uma coluna de 1 px da própria janela, entre dois botões, é esticada por cima deles. É um clone ao vivo, então acompanha tema, foco e degradê sem ler pixels. Um segundo ator recebe os cliques da área e age como barra de título.
 
 ## Instalação
 
@@ -68,6 +74,8 @@ gnome-extensions enable aerolights@bispov19
 gnome-extensions prefs aerolights@bispov19
 ```
 
+Para os apps GTK, aplique o estilo na aba **Apps** (ou `gjs -m scripts/gtk-style.js apply`) e reabra os apps.
+
 Se você usou o assistente, desfaça as mudanças na aba **Apps** antes de desinstalar.
 
 ## Testes
@@ -80,23 +88,27 @@ WITH_OTHERS=1 ./scripts/test-shell.sh   # junto com Orla Dock, Soft Corners e Bl
 MONITORS="1920x1080 3840x2160" SCALES=1.25,2 ONLY=monitors ./scripts/test-shell.sh
 ```
 
+Com a extensão ligada, `./scripts/geometry.sh` mostra a posição e o tamanho dos botões de cada janela aberta.
+
 ## Organização do código
 
 - `lib/manager.js` cria uma `WindowDecoration` (`lib/decoration.js`) por janela.
+- `lib/metrics.js` é a fonte das medidas, cores e do desenho; `lib/strategy.js` decide o que cada janela recebe.
+- `lib/detect.js` e `lib/sampler.js` medem a barra do app; `lib/nativeMask.js` esconde os controles dele.
 - `lib/trafficLights.js`, `lib/shadow.js` e `lib/genie.js` são as peças visuais.
-- `lib/profiles.js` (puro) calcula a posição dos botões; o Shell e as preferências usam o mesmo.
 - `prefs/` tem as abas e o assistente (`assistant.js`, `jsonc.js`, `gtkCss.js`).
 - Etapa 2 (ainda não feita): o menu do botão verde vai ouvir o sinal `zoom-hover`; as animações de abrir e fechar entram no `manager.js` como um módulo ao lado do genie.
 
 ## Limitações conhecidas
 
-- **Espaço do app:** o Shell não consegue empurrar o conteúdo de um app. Os botões cobrem os nativos, por isso eles precisam estar à esquerda (`close,minimize,maximize:`); o assistente faz isso.
-- **Brave e Chromium no Wayland:** o GNOME não oferece barra do sistema a janelas Wayland, então "Usar barra de título e bordas do sistema" só tem efeito via XWayland.
-- **Discord:** a janela é criada com `frame: false`, sem opção para mudar. Os botões dele continuam à direita.
-- **Duplo clique em barras próprias:** o Shell não vê cliques dentro de um app Wayland. Electron e Chromium já maximizam sozinhos; para os demais, o perfil pode criar uma faixa, que fica por cima do app.
-- **Sombra no genie:** ela se esconde durante o efeito e volta no fim, porque o Clutter desenha a janela deformada numa textura do tamanho dela.
-- **Sombra dupla:** apps que já desenham sombra (GTK) ficam com a deles somada à nossa.
-- **GTK3 com o estilo do assistente:** os botões ficam com 16 px e mais afastados.
+- **Espaço do app:** o Shell não consegue empurrar o conteúdo de um app. Por isso os controles nativos ficam ligados e à esquerda (`close,minimize,maximize:`): o espaço deles vira o nosso.
+- **Discord:** a página não reserva espaço à esquerda. Para não cobrir as setas de navegação, os botões ficam no primeiro espaço livre depois delas. Um deslocamento negativo no perfil os traz para a borda, por cima das setas.
+- **Controles muito diferentes** (sem o traço de minimizar, ou só um botão) não são reconhecidos: os nossos botões aparecem, mas os do app continuam visíveis.
+- **GTK3:** o símbolo aparece só no botão sob o mouse; o GTK3 não informa o hover do grupo.
+- **Passo na escala fracionada:** 20 px a 133% são 26,67 pixels físicos; usamos 27 para os três ficarem iguais e nítidos.
+- **Diálogos** não recebem overlay: nos apps GTK o próprio CSS cuida deles.
+- **Sombra no genie:** ela se esconde durante o efeito e volta no fim.
+- **Sombra dupla:** apps que já desenham sombra ficam com a deles somada à nossa.
 
 ## Créditos / Credits
 

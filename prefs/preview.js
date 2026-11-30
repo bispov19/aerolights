@@ -13,9 +13,9 @@ import Gsk from 'gi://Gsk';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 
+import {DEFAULT_HEADER, KINDS, UNFOCUSED, borderOf, drawDot, drawGlyph} from '../lib/metrics.js';
 import {shadowMetrics} from '../lib/shadowMath.js';
 
-const KINDS = ['close', 'minimize', 'maximize'];
 const STATES = [
     {label: 'Com foco', focused: true, hover: false},
     {label: 'Sem foco', focused: false, hover: false},
@@ -79,47 +79,23 @@ class AeroLightsPreview extends Gtk.Widget {
 
         snapshot.push_rounded_clip(shape);
         snapshot.append_color(color('#242428'), rect(x, y, w, h));
-        snapshot.append_color(color('#34343a'), rect(x, y, w, 34));
+        snapshot.append_color(color('#34343a'), rect(x, y, w, DEFAULT_HEADER));
 
+        // O mesmo desenho do Shell (lib/metrics.js).
         const size = s.get_int('button-size');
-        const spacing = s.get_int('button-spacing');
+        const pitch = size + s.get_int('button-spacing');
         const left = x + s.get_int('margin-x') + s.get_int('offset-x');
-        const top = y + s.get_int('margin-y') + s.get_int('offset-y');
+        const top = y + (DEFAULT_HEADER - size) / 2 + s.get_int('offset-y');
+        const gray = s.get_string('color-unfocused') || UNFOCUSED.dark;
         KINDS.forEach((kind, i) => {
-            const bx = left + i * (size + spacing);
-            const dot = new Gsk.RoundedRect();
-            dot.init_from_rect(rect(bx, top, size, size), size / 2);
-            snapshot.push_rounded_clip(dot);
-            snapshot.append_color(color(s.get_string(state.focused ? `color-${kind}` : 'color-unfocused')),
-                rect(bx, top, size, size));
-            snapshot.pop();
+            const fill = state.focused ? s.get_string(`color-${kind}`) : gray;
+            const cr = snapshot.append_cairo(rect(left + i * pitch, top, size, size));
+            cr.translate(left + i * pitch, top);
+            drawDot(cr, size, fill, borderOf(fill));
             if (state.hover)
-                this._drawGlyph(snapshot, kind, bx, top, size);
+                drawGlyph(cr, size, kind);
+            cr.$dispose();
         });
         snapshot.pop();
-    }
-
-    _drawGlyph(snapshot, kind, x, y, size) {
-        const cr = snapshot.append_cairo(rect(x, y, size, size));
-        const cx = x + size / 2, cy = y + size / 2;
-        const r = size * (kind === 'close' ? 0.2 : 0.26);
-        cr.setSourceRGBA(0, 0, 0, 0.55);
-        cr.setLineWidth(Math.max(1, size * 0.1));
-        cr.setLineCap(1);
-        if (kind === 'close') {
-            cr.moveTo(cx - r, cy - r);
-            cr.lineTo(cx + r, cy + r);
-            cr.moveTo(cx + r, cy - r);
-            cr.lineTo(cx - r, cy + r);
-        } else {
-            cr.moveTo(cx - r, cy);
-            cr.lineTo(cx + r, cy);
-            if (kind === 'maximize') {
-                cr.moveTo(cx, cy - r);
-                cr.lineTo(cx, cy + r);
-            }
-        }
-        cr.stroke();
-        cr.$dispose();
     }
 });

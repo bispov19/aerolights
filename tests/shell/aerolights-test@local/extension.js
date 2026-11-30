@@ -128,6 +128,23 @@ function countActors() {
 const deforms = w => w.get_compositor_private().get_effects()
     .filter(e => e instanceof Clutter.DeformEffect);
 
+let scaled = false;
+async function setScales() {
+    const scales = (GLib.getenv('AL_SCALES') ?? '').split(',').filter(x => x);
+    if (scales.length) {
+        const argv = ['gdctl', 'set'];
+        scales.forEach((scale, i) => argv.push('--logical-monitor',
+            ...i === 0 ? ['--primary'] : ['--right-of', `Meta-${i - 1}`],
+            '--monitor', `Meta-${i}`, '--scale', scale));
+        const p = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDERR_PIPE);
+        const err = await new Promise(r => p.communicate_utf8_async(null, null,
+            (o, res) => r(o.communicate_utf8_finish(res)[2])));
+        if (err)
+            log('INFO gdctl:', err.trim().split('\n').at(-1));
+        await sleep(3000);
+    }
+}
+
 const tests = {
     async basics(mouse) {
         const {proc, win} = await editor();
@@ -137,8 +154,12 @@ const tests = {
         check(!!d?._lights, 'janela GTK ganhou botões');
         const f = win.get_frame_rect();
         const [cx, cy] = center(win, 'close');
-        check(Math.abs(cx - f.x - 23) <= 1 && Math.abs(cy - f.y - 23) <= 1,
-            'vermelho em cima do botão nativo', `${cx - f.x},${cy - f.y}`);
+        check(await waitFor(() => d._controls.left, 4000), 'controles nativos detectados');
+        await sleep(300);
+        const [, cyNow] = center(win, 'close');
+        check(Math.abs(cx - f.x - 14) <= 0.6 && Math.abs(cyNow - f.y - 23) <= 1,
+            'margem de 8 px e centro na altura da barra', `${cx - f.x},${cyNow - f.y}`);
+        check(d._mask?.cover.mapped, 'nativos mascarados');
         check(d._shadow?.visible && d._shadow.opacity > 0, 'sombra ligada');
 
         await mouse.move(...center(win, 'minimize'));
@@ -177,7 +198,7 @@ const tests = {
         await sleep(400);
         check(win.get_frame_rect().x > f3.x + 20, 'arrastar a barra move a janela', `${right}`);
         const [mx] = center(win, 'close');
-        check(Math.abs(mx - win.get_frame_rect().x - 23) <= 1, 'botões seguem a janela');
+        check(Math.abs(mx - win.get_frame_rect().x - 14) <= 1, 'botões seguem a janela');
 
         win.make_fullscreen();
         await sleep(700);
@@ -361,19 +382,7 @@ const tests = {
             log('INFO um monitor só; pulando');
             return;
         }
-        const scales = (GLib.getenv('AL_SCALES') ?? '').split(',').filter(x => x);
-        if (scales.length) {
-            const argv = ['gdctl', 'set'];
-            scales.forEach((scale, i) => argv.push('--logical-monitor',
-                ...i === 0 ? ['--primary'] : ['--right-of', `Meta-${i - 1}`],
-                '--monitor', `Meta-${i}`, '--scale', scale));
-            const p = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDERR_PIPE);
-            const err = await new Promise(r => p.communicate_utf8_async(null, null,
-                (o, res) => r(o.communicate_utf8_finish(res)[2])));
-            if (err)
-                log('INFO gdctl:', err.trim().split('\n').at(-1));
-            await sleep(3000);
-        }
+        await setScales();
         const {proc, win} = await editor();
         for (let i = 0; i < n; i++) {
             const m = Main.layoutManager.monitors[i];
@@ -382,7 +391,7 @@ const tests = {
             await sleep(800);
             const f = win.get_frame_rect();
             const [cx, cy] = center(win, 'close');
-            check(Math.abs(cx - f.x - 23) <= 1 && Math.abs(cy - f.y - 23) <= 1,
+            check(Math.abs(cx - f.x - 14) <= 1 && Math.abs(cy - f.y - 23) <= 1,
                 `monitor ${i} (escala ${global.display.get_monitor_scale(i)}): posição certa`, `${cx - f.x},${cy - f.y}`);
             await mouse.click(...center(win, 'maximize'));
             await sleep(700);
@@ -415,7 +424,7 @@ const tests = {
             // Só para medir os botões nativos: sem os nossos por cima.
             settings().set_boolean('enabled', false);
         }
-        for (const {name, argv, env, wait, click, cls, profiles} of list) {
+        for (const {name, argv, env, wait, click, cls, profiles, native, css} of list) {
             if (profiles)
                 settings().set_string('profiles', JSON.stringify(profiles));
             else
@@ -447,13 +456,17 @@ const tests = {
             if (w.is_maximized())
                 w.unmaximize();
             await sleep(500);
+            if (GLib.getenv('AL_SCALES') && !scaled) {
+                scaled = true;
+                await setScales();
+            }
             w.move_resize_frame(true, 100, 100, 1000, 620);
             await sleep(1000);
             const d = deco(w), f = w.get_frame_rect();
             log('INFO', name, `cls=${w.get_wm_class()} x11=${w.get_client_type() === Meta.WindowClientType.X11}`,
                 `gtk=${w.get_gtk_application_id()} sandbox=${w.get_sandboxed_app_id()}`,
                 `frame=${f.x},${f.y},${f.width}x${f.height}`,
-                d?._layout ? `layout=${JSON.stringify(d._layout)}` : 'sem botões');
+                d ? `${d.decision.strategy}: ${d.decision.reason}` : 'sem decoração');
             Main.activateWindow(w);
             await sleep(500);
             if (GLib.getenv('AL_RAW')) {
@@ -466,6 +479,19 @@ const tests = {
             }
             Main.activateWindow(w);
             await sleep(400);
+            if (css) {
+                check(d?.decision.strategy === 'css' && !d._lights && !d._mask, `app ${name}: só o CSS, sem overlay`, d?.decision.reason);
+                await shot(`app-${name}`);
+                await new Mouse().move(f.x + 14, f.y + 23);
+                await sleep(500);
+                await shot(`app-${name}-hover`);
+                await new Mouse().move(f.x + 500, f.y + 400);
+                for (const a of global.get_window_actors())
+                    a.meta_window.delete(global.get_current_time());
+                await sleep(1200);
+                r.proc.force_exit();
+                continue;
+            }
             if (GLib.getenv('AL_DEBUG')) {
                 const a = w.get_compositor_private();
                 const v = a.get_paint_volume();
@@ -473,8 +499,62 @@ const tests = {
                     `ator ${a.width}x${a.height}`, a.get_children().map(c => `${c.name ?? c.constructor.name} ${c.x},${c.y}`).join(' | '), 'clip', a.has_clip, 'r', a.get_parent()?.name);
             }
             check(!!d?._lights?.visible && d._lights.mapped, `app ${name}: botões na tela`);
+            await waitFor(() => d._controls.left || d._controls.right, 5000);
+            await sleep(400);
+            const g = d.describe();
+            log('INFO geometria', JSON.stringify({app: name, b: g.buttons, n: g.native, strategy: g.strategy}));
+            const phys = v => Math.abs(v - Math.round(v)) < 0.02;
+            check(phys(g.buttons.physicalSize) && phys(g.buttons.physicalPitch) &&
+                Math.abs(g.buttons.size - 12) <= 0.5 && Math.abs(g.buttons.pitch - 20) <= 0.5,
+                `app ${name}: 12 px e passo de 20 px, em pixels inteiros`);
+            check(Math.abs(g.buttons.centerY - g.buttons.headerCenterY) <= 0.6, `app ${name}: centro na altura da barra`);
+            if (GLib.getenv('AL_STRIPS')) {
+                const {sampleWindow} = await import(`file://${Main.extensionManager.lookup(UUID).path}/lib/sampler.js`);
+                const GdkPixbuf = (await import('gi://GdkPixbuf')).default;
+                const fr = w.get_frame_rect();
+                for (const [side, x] of [['left', fr.x], ['right', fr.x + fr.width - 220]]) {
+                    const i = await sampleWindow(w.get_compositor_private(), {x, y: fr.y, width: 220, height: 72},
+                        [d._lights, d._mask?.cover]);
+                    GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(i.data), GdkPixbuf.Colorspace.RGB, i.channels === 4,
+                        8, i.width, i.height, i.stride).savev(`${OUT}/strip-${name}-${side}.png`, 'png', [], []);
+                }
+            }
+            if (native !== undefined)
+                check((g.native?.side ?? 'none') === native, `app ${name}: nativos ${native}`, JSON.stringify(g.native));
             await shot(`app-${name}`);
             const mouse = new Mouse();
+            if (d._mask) {
+                // Os nativos escondidos não podem ser acionados: clica no meio
+                // de cada um que não esteja sob um botão nosso.
+                const box = d._mask.shield.get_transformed_extents();
+                const lights = d._lights.get_transformed_extents();
+                const y = box.origin.y + box.size.height / 2;
+                for (let i = 0; i < 3; i++) {
+                    const x = box.origin.x + box.size.width * (i + 0.5) / 3;
+                    if (x > lights.origin.x - 2 && x < lights.origin.x + lights.size.width + 2)
+                        continue;
+                    await mouse.click(x, y);
+                    await sleep(900);
+                }
+                check(!w.minimized && !w.is_maximized() &&
+                    global.get_window_actors().some(a => a.meta_window === w),
+                    `app ${name}: nativos escondidos não respondem`);
+                await mouse.move(f.x + 500, f.y + 400);
+            }
+            // Sem foco: cinza, sem símbolos.
+            const idle = d._lights.lights.every(l => l._glyph.opacity === 0);
+            check(idle, `app ${name}: símbolos só no hover`);
+            global.display.unset_input_focus(global.get_current_time());
+            await sleep(700);
+            check(d._lights.lights.every(l => l._colorArea.opacity === 0), `app ${name}: cinza sem foco`);
+            await shot(`app-${name}-unfocused`);
+            await mouse.move(...center(w, 'close'));
+            await sleep(400);
+            check(d._lights.lights.every(l => l._colorArea.opacity === 255 && l._glyph.opacity === 255),
+                `app ${name}: hover devolve cor e símbolos`);
+            await shot(`app-${name}-hover`);
+            Main.activateWindow(w);
+            await sleep(500);
             await mouse.click(...center(w, 'maximize'));
             await sleep(900);
             check(w.is_maximized(), `app ${name}: clique no verde maximiza`);

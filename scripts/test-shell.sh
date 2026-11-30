@@ -46,7 +46,7 @@ env -i HOME="$WORK/home" USER="$USER" PATH="$PATH" LANG=pt_BR.UTF-8 \
     XDG_CONFIG_HOME="$WORK/config" XDG_CACHE_HOME="$WORK/cache" XDG_DATA_HOME="$WORK/data" \
     XDG_RUNTIME_DIR="$WORK/runtime" XDG_DATA_DIRS="${AL_DATA_DIRS:-/usr/local/share:/usr/share}" \
     AL_OUT="$OUT" AL_ONLY="${ONLY:-}" AL_WAYLAND=al-test AL_TESTS="$ROOT/tests" AL_APPS="${APPS:-[]}" \
-    AL_RAW="${RAW:-}" AL_DEBUG="${DEBUG:-}" AL_SCALES="${SCALES:-}" AL_ENABLED="$ENABLED" AL_SETUP="${SETUP:-true}" ${NO_X11:+NO_X11=1} \
+    AL_RAW="${RAW:-}" AL_DEBUG="${DEBUG:-}" AL_STRIPS="${STRIPS:-}" AL_SCALES="${SCALES:-}" AL_ENABLED="$ENABLED" AL_SETUP="${SETUP:-true}" ${NO_X11:+NO_X11=1} \
     timeout "${TIMEOUT:-400}" dbus-run-session -- bash -c '
         gsettings set org.gnome.shell enabled-extensions "$AL_ENABLED"
         gsettings set org.gnome.shell welcome-dialog-last-shown-version 999

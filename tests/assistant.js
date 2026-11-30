@@ -46,7 +46,7 @@ try {
 check(threw, 'jsonc: recusa o que não é objeto');
 
 // --- gtk.css ---
-const block = cssBlock({size: 12, spacing: 8, close: '#f00', minimize: '#ff0', maximize: '#0f0', unfocused: '#888'}, 4);
+const block = cssBlock({size: 12, gap: 8, close: '#ff0000', minimize: '#ffff00', maximize: '#00ff00', gray: ''}, 4);
 for (const css of ['', 'a { color: red; }\n']) {
     const once = withBlock(css, block);
     check(hasBlock(once) && withBlock(once, block) === once, 'gtk.css: aplicar duas vezes não duplica');
@@ -68,12 +68,11 @@ const read = () => new TextDecoder().decode(GLib.file_get_contents(file)[1]);
 check(a.vscodeTargets().length === 1 && a.vscodeMode(file) === 'forced', 'assistente acha o VS Code');
 a.applyVscode(file);
 check(a.vscodeMode(file) === 'native' && a.vscodeCanRevert(file), 'VS Code: aplica');
-check(P.parseProfiles(settings.get_string('profiles')).vscode?.mode === 'native', 'VS Code: perfil vira nativo');
 a.revertVscode(file);
 check(read() === original && settings.get_string('profiles') === '{}', 'VS Code: desfaz por completo', read());
 
 a.applyGtk();
-check(a.gtkApplied && a.gtkCurrent && settings.get_boolean('gtk-css'), 'GTK: aplica');
+check(a.gtkApplied && a.gtkCurrent, 'GTK: aplica');
 settings.set_int('button-size', 14);
 check(!a.gtkCurrent, 'GTK: percebe que o tamanho mudou');
 a.revertGtk();
@@ -84,15 +83,42 @@ check(a.layoutReady, 'botões à esquerda: aplica');
 a.revertLayout();
 check(!a.layoutReady, 'botões à esquerda: desfaz');
 
-// --- Perfis ---
-const g = {size: 12, spacing: 8, marginX: 8, marginY: 8, offsetX: 0, offsetY: 0, nativeLeft: true, gtkCss: null};
-const center = l => [l.x + l.size / 2, l.y + l.size / 2];
-check(center(P.resolveLayout(g, 'gtk', {})).join() === '23,23', 'perfil: GTK cobre os nativos');
-const mac = P.resolveLayout(g, 'forced', {});
-check(mac.x === 8 && mac.y === 8 && mac.size === 12 && mac.spacing === 8, 'perfil: app desconhecido usa a medida do macOS');
-check(P.resolveLayout({...g, nativeLeft: false}, 'gtk', {}).x === 8, 'perfil: sem botões à esquerda, usa a margem');
-check(P.resolveLayout(g, 'forced', {mode: 'off'}) === null, 'perfil: desligado');
+// --- Perfis e métricas ---
+const M = await import(`file://${ROOT}/lib/metrics.js`);
+const g = {size: 12, spacing: 8, marginX: 8, offsetX: 0, offsetY: 0};
+const m = P.resolveMetrics(g, {});
+check(m.size === 12 && m.gap === 8 && m.margin === 8, 'métricas: padrão do macOS');
+check(P.resolveMetrics(g, {dx: 4, size: 14}).size === 14, 'métricas: ajuste do usuário');
 check(P.profileKey(['com.microsoft.vscode'], {}) === 'vscode', 'perfil: reconhece o VS Code');
-check(P.resolveLayout(g, 'forced', P.mergedProfile('brave', {brave: {dx: 4}})).x === 13, 'perfil: deslocamento do usuário');
+for (const scale of [1, 1.25, 4 / 3, 1.5, 2]) {
+    const {size, pitch} = M.snappedGeometry(12, 8, scale);
+    const whole = v => Math.abs(v * scale - Math.round(v * scale)) < 1e-9;
+    check(whole(size) && whole(pitch) && Math.abs(size - 12) < 0.5 && Math.abs(pitch - 20) < 0.5,
+        `métricas: pixels inteiros na escala ${scale.toFixed(2)}`);
+}
+
+// --- Detecção: faixas reais dos apps (tests/strips) ---
+const D = await import(`file://${ROOT}/lib/detect.js`);
+const GdkPixbuf = (await import('gi://GdkPixbuf')).default;
+const expected = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(`${ROOT}/tests/strips/expected.json`)[1]));
+for (const [name, {side, cy, pitch}] of Object.entries(expected)) {
+    const p = GdkPixbuf.Pixbuf.new_from_file(`${ROOT}/tests/strips/${name}.png`);
+    const img = {data: p.read_pixel_bytes().toArray(), width: p.width, height: p.height,
+        stride: p.rowstride, channels: p.n_channels, scale: p.width / 220};
+    const found = D.findControls(img, side);
+    check(cy === null ? found === null : found && Math.abs(found.cy - cy) <= 1 && Math.abs(found.pitch - pitch) <= 1,
+        `detecção: ${name}`, JSON.stringify(found));
+}
+
+// Setas ← → do Discord (27 e 47 px): os botões vão para depois delas.
+const arrows = {data: new Uint8Array(220 * 72 * 3), width: 220, height: 72, stride: 660, channels: 3, scale: 1};
+for (const x0 of [22, 41]) {
+    for (let x = x0; x < x0 + 11; x++)
+        arrows.data.fill(60, (16 * 220 + x) * 3, (16 * 220 + x) * 3 + 3);
+}
+const slot = D.findFreeSlot(arrows, {margin: 8, width: 52, size: 12, cy: 16.5});
+check(slot.x >= 52 + 8 && slot.x <= 64, 'espaço livre: depois das setas do app', JSON.stringify(slot));
+arrows.data.fill(0);
+check(D.findFreeSlot(arrows, {margin: 8, width: 52, size: 12, cy: 16.5}).x === 8, 'espaço livre: margem de 8 px');
 
 System.exit(failed ? 1 : 0);

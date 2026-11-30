@@ -13,10 +13,8 @@ import {Assistant} from './assistant.js';
 import {chooseApp, switchRow} from './rows.js';
 import {BUILTIN, MODES, mergedProfile, normalizeId, parseProfiles} from '../lib/profiles.js';
 
-const MODE_NAMES = ['Automático', 'Barra nativa + AeroLights', 'Forçado por cima', 'Sem botões'];
-const MODE_SHORT = {
-    auto: 'automático', native: 'barra nativa + AeroLights', forced: 'forçado por cima', off: 'sem botões',
-};
+const MODE_NAMES = ['Automático', 'Forçado por cima', 'Sem botões'];
+const MODE_SHORT = {auto: 'automático', forced: 'forçado por cima', off: 'sem botões'};
 const FLATPAK_COMMAND = 'flatpak override --user --filesystem=xdg-config/gtk-4.0:ro --filesystem=xdg-config/gtk-3.0:ro';
 const FLATPAK_UNDO = 'flatpak override --user --nofilesystem=xdg-config/gtk-4.0 --nofilesystem=xdg-config/gtk-3.0';
 
@@ -91,8 +89,8 @@ function assistantGroup(settings, window) {
 
         const gtk = assistant.gtkApplied;
         add('Apps GTK e libadwaita',
-            gtk ? 'Modo: barra nativa + AeroLights, com as medidas do macOS. Reabra os apps para ver.'
-                : 'Modo: barra nativa, cobrindo os botões do GTK. Aplicar põe um bloco no gtk.css para o espaço ficar igual ao do macOS.',
+            gtk ? 'Modo: barra nativa. O próprio GTK desenha os botões, pelo gtk.css. Reabra os apps para ver.'
+                : 'Modo: forçado por cima. Aplicar põe um bloco no gtk.css, e o próprio GTK passa a desenhar os botões.',
             gtk && !assistant.gtkCurrent &&
                 button('Atualizar', () => run('Atualizado', () => assistant.applyGtk()), ['suggested-action']),
             gtk ? button('Desfazer', () => run('Desfeito', () => assistant.revertGtk()))
@@ -110,10 +108,10 @@ function assistantGroup(settings, window) {
             });
             done.connect('notify::active', () => settings.set_boolean('gtk-css-flatpak', done.active));
             add('Apps Flatpak',
-                'Para eles lerem o gtk.css, rode o comando no terminal, reabra os apps e ligue a chave ao lado:\n' +
+                'Sem permissão, ficam no modo forçado por cima. Para eles lerem o gtk.css, rode o comando no terminal, reabra os apps e ligue a chave ao lado:\n' +
                 `${FLATPAK_COMMAND}\nPara desfazer: ${FLATPAK_UNDO}`, copy, done);
         } else {
-            add('Apps Flatpak', 'Os botões do app ficam cobertos, sem precisar de permissão. O ajuste fino aparece depois de aplicar o estilo GTK.');
+            add('Apps Flatpak', 'Modo: forçado por cima, com os botões do app escondidos. Não precisa de permissão.');
         }
 
         for (const {name, path} of assistant.vscodeTargets()) {
@@ -125,8 +123,8 @@ function assistantGroup(settings, window) {
             }
             const canRevert = assistant.vscodeCanRevert(path);
             add(name, problem ?? (native
-                ? 'Modo: barra nativa + AeroLights. Reinicie o VS Code se acabou de mudar.'
-                : 'Modo: forçado por cima (a barra do VS Code, com os botões dele cobertos). ' +
+                ? 'Modo: barra nativa, com os botões dela escondidos. Reinicie o VS Code se acabou de mudar.'
+                : 'Modo: forçado por cima, com os botões do VS Code escondidos. Opcional: ' +
                     'Aplicar usa window.titleBarStyle = "native". Não mexe em window.controlsStyle: ' +
                     'com "hidden", o VS Code tira o espaço dos botões.'),
             !native && !problem && button('Aplicar', () => run('Alterado', () => assistant.applyVscode(path)), ['suggested-action']),
@@ -138,43 +136,25 @@ function assistantGroup(settings, window) {
             add(name, assistant.chromiumSystemFrame(path)
                 ? 'A barra do sistema está pedida no navegador. No GNOME/Wayland ela não existe e o modo continua ' +
                     'forçado por cima; via XWayland, o modo é barra nativa + AeroLights.'
-                : 'Modo: forçado por cima, cobrindo os botões do navegador. A barra do sistema fica em ' +
+                : 'Modo: forçado por cima, com os botões do navegador escondidos. A barra do sistema fica em ' +
                     `${scheme}://settings/appearance → "Usar barra de título e bordas do sistema", mas só tem efeito ` +
                     'via XWayland (abra o navegador com --ozone-platform=x11).');
         }
 
         if (GLib.file_test(GLib.build_filenamev([GLib.get_user_config_dir(), 'discord']), GLib.FileTest.IS_DIR)) {
             add('Discord', 'Modo: forçado por cima. O Discord cria a janela sem barra (frame: false) e não tem ' +
-                'opção para mudar; os botões dele continuam à direita.');
+                'opção para mudar; os botões dele, à direita, ficam escondidos e sem clique.');
         }
     };
 
-    const ids = ['gtk-css', 'button-size', 'button-spacing', 'color-close', 'color-minimize',
+    const ids = ['button-size', 'button-spacing', 'color-close', 'color-minimize',
         'color-maximize', 'color-unfocused'].map(key => settings.connect(`changed::${key}`, rebuild));
     window.connect('close-request', () => {
         ids.forEach(id => settings.disconnect(id));
         return false;
     });
-    // Quem mudou o titleBarStyle por fora: o perfil acompanha o arquivo.
-    syncVscodeProfile(assistant, settings);
     rebuild();
     return group;
-}
-
-function syncVscodeProfile(assistant, settings) {
-    const [target] = assistant.vscodeTargets();
-    if (!target)
-        return;
-    try {
-        const native = assistant.vscodeMode(target.path) === 'native';
-        const mode = parseProfiles(settings.get_string('profiles')).vscode?.mode;
-        if (native && mode === undefined)
-            assistant.setProfileMode('vscode', 'native');
-        else if (!native && mode === 'native')
-            assistant.setProfileMode('vscode', null);
-    } catch (e) {
-        console.warn(`AeroLights: ${target.path}: ${e.message}`);
-    }
 }
 
 // ---------- Perfis ----------
@@ -182,7 +162,7 @@ function syncVscodeProfile(assistant, settings) {
 function profilesGroup(settings, window) {
     const group = new Adw.PreferencesGroup({
         title: 'Perfis por aplicativo',
-        description: 'O modo e o ajuste fino de cada app. Tamanho 0 e espaçamento −1 usam o valor automático.',
+        description: 'Ajuste fino, se quiser. No automático, o AeroLights acha e esconde os botões do app sozinho. Tamanho 0 e espaçamento −1 usam o valor automático.',
     });
     const addButton = new Gtk.Button({
         icon_name: 'list-add-symbolic', tooltip_text: 'Adicionar aplicativo',

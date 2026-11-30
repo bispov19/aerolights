@@ -20,7 +20,7 @@ none() {
 SHELL_JS=(extension.js lib/*.js)
 PREFS_JS=(prefs.js prefs/*.js)
 SOURCES=("${SHELL_JS[@]}" "${PREFS_JS[@]}" prefs.css schemas/*.xml scripts/*.sh icons/*.svg
-    store/icon.svg tests/*.js tests/prefs/*.js tests/shell/*/*.js)
+    store/icon.svg tests/*.js scripts/*.js tests/prefs/*.js tests/shell/*/*.js)
 
 bad=0
 for f in "${SHELL_JS[@]}" "${PREFS_JS[@]}" tests/assistant.js tests/fixture.js tests/prefs/*.js tests/shell/*/*.js; do
@@ -46,6 +46,16 @@ for f in "${SOURCES[@]}"; do
         head -8 "$f" | grep -q 'see LICENSE file' || { echo "     sem cabeçalho: $f"; bad=1; }
 done
 [ $bad = 0 ] && ok "cabeçalhos de licença" || fail "cabeçalhos de licença"
+
+python3 -I - <<'P' && ok "schema com os padrões do metrics.js" || fail "schema diferente do metrics.js"
+import re
+m, x = open('lib/metrics.js').read(), open('schemas/org.gnome.shell.extensions.aerolights.gschema.xml').read()
+default = lambda k: re.search(rf'name="{k}".*?<default>(.*?)</default>', x, re.S).group(1).strip("'")
+const = lambda n: re.search(rf'export const {n} = (\d+)', m).group(1)
+assert (default('button-size'), default('button-spacing'), default('margin-x')) == (const('SIZE'), const('GAP'), const('MARGIN'))
+for k in ('close', 'minimize', 'maximize'):
+    assert default(f'color-{k}') == re.search(rf"{k}: \{{fill: '(#\w+)'", m).group(1)
+P
 
 none "o Shell não importa GTK" grep -nE "from 'gi://(Gtk|Gdk|Adw)['?]" "${SHELL_JS[@]}"
 none "as preferências não importam o Shell" grep -nE "from 'gi://(St|Clutter|Meta|Shell)['?]|org/gnome/shell/ui" "${PREFS_JS[@]}"

@@ -33,12 +33,11 @@ export function buttonsPage(settings) {
     const geometry = new Adw.PreferencesGroup({
         title: 'Tamanho e posição',
         description: 'Em pixels lógicos, iguais em qualquer escala de tela. O padrão é o do macOS. ' +
-            'Em apps com perfil, os botões cobrem exatamente os do app.',
+            'A altura é sempre o centro da barra de cada app, medida na hora.',
     });
     geometry.add(spinRow(settings, 'button-size', 'Tamanho'));
     geometry.add(spinRow(settings, 'button-spacing', 'Espaçamento'));
     geometry.add(spinRow(settings, 'margin-x', 'Margem lateral'));
-    geometry.add(spinRow(settings, 'margin-y', 'Margem de cima'));
     geometry.add(spinRow(settings, 'offset-x', 'Deslocamento horizontal', 'Somado em todos os apps'));
     geometry.add(spinRow(settings, 'offset-y', 'Deslocamento vertical', 'Somado em todos os apps'));
     page.add(geometry);
@@ -47,12 +46,18 @@ export function buttonsPage(settings) {
     colors.add(colorRow(settings, 'color-close', 'Fechar'));
     colors.add(colorRow(settings, 'color-minimize', 'Minimizar'));
     colors.add(colorRow(settings, 'color-maximize', 'Maximizar'));
-    colors.add(colorRow(settings, 'color-unfocused', 'Janela sem foco'));
+    colors.add(colorRow(settings, 'color-unfocused', 'Janela sem foco (padrão: automática, claro ou escuro)'));
     page.add(colors);
+
+    const debug = new Adw.PreferencesGroup({title: 'Depuração'});
+    debug.add(switchRow(settings, 'debug-geometry', 'Modo de depuração',
+        'Desenha a geometria medida: vermelho a janela, azul o que é coberto, verde a área sem clique, ' +
+        'amarelo os botões e o centro da barra. Os números saem em scripts/geometry.sh.'));
+    page.add(debug);
 
     const reset = new Adw.PreferencesGroup();
     reset.add(resetRow(settings, 'Restaurar botões padrão', [
-        'button-size', 'button-spacing', 'margin-x', 'margin-y', 'offset-x', 'offset-y',
+        'button-size', 'button-spacing', 'margin-x', 'offset-x', 'offset-y',
         'color-close', 'color-minimize', 'color-maximize', 'color-unfocused']));
     page.add(reset);
     return page;
