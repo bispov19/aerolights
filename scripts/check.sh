@@ -23,7 +23,7 @@ SOURCES=("${SHELL_JS[@]}" "${PREFS_JS[@]}" prefs.css schemas/*.xml scripts/*.sh 
     store/icon.svg tests/*.js tests/*.py tests/prefs/*.js tests/shell/*/*.js)
 
 bad=0
-for f in "${SHELL_JS[@]}" "${PREFS_JS[@]}" tests/unit.js tests/fixture.js tests/prefs/*.js tests/shell/*/*.js; do
+for f in "${SHELL_JS[@]}" "${PREFS_JS[@]}" tests/unit.js tests/fuzz.js tests/fixture.js tests/prefs/*.js tests/shell/*/*.js; do
     out=$(gjs -c "const [, b] = imports.gi.GLib.file_get_contents('$f');
         try { Reflect.parse(new TextDecoder().decode(b), {target: 'module'}); } catch (e) { print('$f: ' + e); }")
     [ -n "$out" ] && { echo "$out"; bad=1; }

@@ -50,7 +50,9 @@ A estratégia é uma só (`lib/strategy.js`): botões por cima, nativos escondid
 | Thunderbird (controles depois de uma barra lateral), LibreOffice, Deezer, VLC, Solaar, YouTube Music, LocalSend | sim |
 | Discord | ignorado de propósito: fica como é |
 
-**Como os controles são achados** (`lib/detect.js`): o compositor só vê um retângulo, então o topo da janela é lido e procuramos o X de fechar com − e □ (ou duas setas) no mesmo passo, em qualquer lugar da barra. Um ou dois botões só valem na borda, e quando a janela não maximiza ou o GNOME está configurado assim. A leitura acontece quando a janela muda (tamanho, estado, escala, monitor, tema) e, com intervalo mínimo, quando o app redesenha. Uma medida só vale como firme depois de duas leituras iguais.
+**Como os controles são achados** (`lib/detect.js`): o compositor só vê um retângulo, então o topo da janela é lido e procuramos o X de fechar com − e □ (ou duas setas) no mesmo passo, em qualquer lugar da barra. Um ou dois botões só valem na borda, e quando a janela não maximiza ou o GNOME está configurado assim. A leitura acontece quando a janela muda (tamanho, estado, escala, monitor, tema) e, com intervalo mínimo, quando o app redesenha. Uma medida só vale como firme depois de duas leituras iguais, e só se, com a máscara aplicada, não sobrar um X de fechar do lado de fora. `tests/fuzz.js` sorteia milhares de barras diferentes: nenhuma pode sair errada.
+
+**Como a janela abre sem piscar** (`lib/sampler.js`, `lib/memory.js`): a leitura usa um clone do conteúdo, então vale já no começo da animação de abrir. O conteúdo fica invisível até os nativos estarem cobertos: uns 30 a 80 ms num app conhecido, até 300 ms na primeira vez de um app novo. A posição fica lembrada por app nas opções da extensão.
 
 **Como são escondidos** (`lib/nativeMask.js`): uma coluna de 1 px da própria janela, entre dois botões, é esticada por cima deles. É um clone ao vivo, então acompanha tema, foco e degradê sem ler pixels. Um segundo ator recebe os cliques da área e age como barra de título.
 

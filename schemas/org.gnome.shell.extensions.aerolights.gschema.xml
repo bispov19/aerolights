@@ -105,6 +105,10 @@
       <summary>WM_CLASS or application IDs that never get buttons nor shadow</summary>
     </key>
 
+    <key name="learned" type="s">
+      <default>'{}'</default>
+      <summary>Where each app draws its own controls (JSON), so new windows open already covered</summary>
+    </key>
     <key name="debug-geometry" type="b">
       <default>false</default>
       <summary>Draw the measured geometry on top of the windows</summary>

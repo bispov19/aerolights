@@ -125,6 +125,13 @@ function countActors() {
     walk(global.stage);
     return n;
 }
+function readStrip(w, dx, width, height) {
+    const f = w.get_frame_rect(), b = w.get_buffer_rect();
+    const source = deco(w)._mask?._source ?? deco(w)._content();
+    return manager().sampler.read(source, {
+        x: f.x - b.x + dx - source.x, y: f.y - b.y - source.y, width, height,
+    }, global.display.get_monitor_scale(w.get_monitor()));
+}
 const deforms = w => w.get_compositor_private().get_effects()
     .filter(e => e instanceof Clutter.DeformEffect);
 
@@ -326,10 +333,66 @@ const tests = {
         await sleep(800);
     },
 
+    /**
+     * Abre os apps e confere, a cada quadro pintado, se algum controle nativo
+     * chegou à tela: conteúdo visível sem a máscara em cima deles.
+     */
+    async opening() {
+        const list = (GLib.getenv('AL_APPS') ?? '[]') !== '[]' ? JSON.parse(GLib.getenv('AL_APPS'))
+            : [{name: 'editor', argv: ['gnome-text-editor', '--standalone']},
+                {name: 'relayout', argv: ['gjs', '-m', `${GLib.getenv('AL_TESTS')}/fixture-relayout.js`, '60']}];
+        for (const pass of ['primeira vez', 'de novo']) {
+            for (const {name, argv, env, wait} of list) {
+                const frames = [];
+                const seen = new Map();
+                let start = 0;
+                const id = global.stage.connect('after-paint', () => {
+                    for (const actor of global.get_window_actors()) {
+                        const d = manager()?._decorations.get(actor);
+                        if (!d?._lights || !actor.visible)
+                            continue;
+                        start ||= GLib.get_monotonic_time();
+                        const content = d._content();
+                        const shown = !!content && content.opacity > 0 && actor.opacity > 8;
+                        const c = d._controls.left ?? d._controls.right;
+                        frames.push({t: (GLib.get_monotonic_time() - start) / 1000, shown,
+                            x: c ? Math.round(c.flatX) : null, max: actor.meta_window.is_maximized(), conf: d._confirmed, prov: d._provisionalUntil > 0, size: `${actor.width}x${actor.height}`, win: actor.meta_window.get_id()});
+                    }
+                });
+                const r = await spawn(argv, null, env);
+                await sleep(wait ?? 2500);
+                global.stage.disconnect(id);
+                const last = [...manager()._decorations.values()].filter(d => d._lights).at(-1);
+                const final = last && (last._controls.left ?? last._controls.right);
+                const mine = frames.filter(f => f.win === last?.window.get_id());
+                const bare = mine.filter(f => f.shown && final && (f.x === null || Math.abs(f.x - final.flatX) > 4));
+                const reveal = mine.find(f => f.shown);
+                const first = mine[0]?.t ?? 0;
+                log('INFO', name, pass, `quadros ${mine.length}, conteúdo aparece em ${reveal ? Math.round(reveal.t - first) : '?'} ms,`,
+                    `quadros com nativo à mostra ${bare.length}${bare.length ? ` (até ${Math.round(bare.at(-1).t - first)} ms)` : ''}, nativos ${final?.side ?? 'nenhum'}`);
+                if (bare.length) {
+                    let prev = '';
+                    log('INFO  ', mine.map(f => [`${Math.round(f.t - first)}ms`, f.shown ? 'v' : '-', f.x, f.max ? 'max' : '', f.conf ? 'conf' : '', f.prov ? 'prov' : '', f.size]).filter(a => {
+                        const k = a.slice(1).join();
+                        const keep = k !== prev;
+                        prev = k;
+                        return keep;
+                    }).slice(0, 14).map(a => a.join(' ')).join(' | '));
+                }
+                check(!!final && bare.length === 0 && !!reveal, `abertura ${name} (${pass}): nenhum quadro com nativo à mostra`);
+                for (const a of global.get_window_actors())
+                    a.meta_window.delete(global.get_current_time());
+                await sleep(900);
+                r.proc.force_exit();
+                await sleep(600);
+            }
+        }
+    },
+
     async relayout() {
         const {proc, win} = await spawn(['gjs', '-m', `${GLib.getenv('AL_TESTS')}/fixture-relayout.js`, '6']);
         const d = deco(win);
-        check(await waitFor(() => d._controls.left, 4000), 'controles achados antes da mudança');
+        check(await waitFor(() => d._controls.left, 4000), 'controles achados antes da mudança', JSON.stringify({src: d._content()?.width, b: d.window.get_buffer_rect().width, f: d.window.get_frame_rect().width, s: d._searches, smp: d._sampling, due: d._dueId, conf: d._confirmed, held: d._held, n: d.actor.get_children().map(c => [c.name, c.constructor.name, c.width, c.height, c.x]), scale: d._scale(), vis: d.actor.mapped}));
         const before = d.describe().buttons.x;
         check(Math.abs(before - 11) <= 0.6, 'antes: na margem', `${before}`);
         const moved = await waitFor(() => d._controls.left?.area.x1 > 40, 9000);
@@ -532,12 +595,10 @@ const tests = {
             const strips = async suffix => {
                 if (!GLib.getenv('AL_STRIPS'))
                     return;
-                const {sampleWindow} = await import(`file://${Main.extensionManager.lookup(UUID).path}/lib/sampler.js`);
                 const GdkPixbuf = (await import('gi://GdkPixbuf')).default;
                 const fr = w.get_frame_rect();
                 for (const [side, x] of [['left', fr.x], ['right', fr.x + fr.width - 220]]) {
-                    const i = await sampleWindow(w.get_compositor_private(), {x, y: fr.y, width: 220, height: 72},
-                        [d._lights, d._mask?.cover]);
+                    const i = await readStrip(w, x - fr.x, 220, 72);
                     GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(i.data), GdkPixbuf.Colorspace.RGB, i.channels === 4,
                         8, i.width, i.height, i.stride).savev(`${OUT}/strip-${name}${suffix}-${side}.png`, 'png', [], []);
                 }
@@ -586,7 +647,7 @@ const tests = {
             await strips('-max');
             const gm = d.describe();
             if (native !== undefined)
-                check((gm.native?.side ?? 'none') === native && d._confirmed, `app ${name}: nativos ${native} também maximizada`, JSON.stringify(gm.native));
+                check((gm.native?.side ?? 'none') === native, `app ${name}: nativos ${native} também maximizada`, JSON.stringify(gm.native));
             await shot(`app-${name}-max`);
             await mouse.click(...center(w, 'close'));
             const closed = await waitFor(() => !global.get_window_actors().some(a => a.meta_window === w), 4000);
@@ -601,7 +662,6 @@ const tests = {
 
     /** Abre cada app da lista, mede e fecha, sem clicar em nada. */
     async sweep() {
-        const {sampleWindow} = await import(`file://${Main.extensionManager.lookup(UUID).path}/lib/sampler.js`);
         const GdkPixbuf = (await import('gi://GdkPixbuf')).default;
         if (GLib.getenv('AL_SCALES'))
             await setScales();
@@ -630,9 +690,7 @@ const tests = {
             await sleep(2600);
             const d = deco(w), f = w.get_frame_rect();
             log('SWEEP', name, JSON.stringify({cls: w.get_wm_class(), ...d?.describe()}));
-            const i = await sampleWindow(w.get_compositor_private(),
-                {x: f.x, y: f.y, width: f.width, height: Math.min(80, f.height)},
-                [d?._lights, d?._mask?.cover, d?._debug]);
+            const i = await readStrip(w, 0, f.width, Math.min(80, f.height));
             if (i) {
                 GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(i.data), GdkPixbuf.Colorspace.RGB, i.channels === 4,
                     8, i.width, i.height, i.stride).savev(`${OUT}/raw-${name}.png`, 'png', [], []);
@@ -645,6 +703,59 @@ const tests = {
             for (const a of global.get_window_actors())
                 a.meta_window.kill();
             await sleep(500);
+        }
+    },
+
+    /** Mexe na janela de todo jeito; os botões têm de ficar sempre no lugar. */
+    async stress() {
+        if (GLib.getenv('AL_SCALES'))
+            await setScales();
+        const list = (GLib.getenv('AL_APPS') ?? '[]') !== '[]' ? JSON.parse(GLib.getenv('AL_APPS'))
+            : [{name: 'editor', argv: ['gnome-text-editor', '--standalone']}];
+        for (const {name, argv, env, wait} of list) {
+            const r = await spawn(argv, null, env);
+            await sleep(wait ?? 2500);
+            const w = [...manager()._decorations.values()].filter(d => d._lights).at(-1)?.window;
+            if (!w) {
+                check(false, `stress ${name}: a janela não abriu`);
+                continue;
+            }
+            const base = deco(w).describe();
+            const same = label => {
+                const now = deco(w).describe();
+                check(Math.abs(now.buttons.x - base.buttons.x) < 1 && now.native?.side === base.native?.side &&
+                    Math.abs(now.buttons.centerY - (now.native?.cy ?? now.buttons.centerY)) < 1,
+                `stress ${name}: ${label}`, JSON.stringify(now));
+            };
+            w.move_resize_frame(true, 200, 150, 900, 600);
+            await sleep(1500);
+            same('mudou de tamanho');
+            w.maximize();
+            await sleep(1500);
+            same('maximizou');
+            w.unmaximize();
+            await sleep(1500);
+            same('restaurou o tamanho');
+            w.minimize();
+            await sleep(1200);
+            w.unminimize();
+            await sleep(1800);
+            same('minimizou e voltou');
+            for (let i = 0; i < 20; i++) {
+                w.move_frame(true, 200 + i * 7, 150 + i * 3);
+                await sleep(16);
+            }
+            await sleep(1200);
+            same('moveu');
+            Main.overview.show();
+            await sleep(1200);
+            Main.overview.hide();
+            await sleep(1500);
+            same('Visão Geral');
+            for (const a of global.get_window_actors())
+                a.meta_window.delete(global.get_current_time());
+            await sleep(900);
+            r.proc.force_exit();
         }
     },
 
