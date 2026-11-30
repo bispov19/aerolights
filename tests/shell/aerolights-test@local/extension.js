@@ -157,10 +157,13 @@ const tests = {
         check(await waitFor(() => d._controls.left, 4000), 'controles nativos detectados');
         await sleep(300);
         const [, cyNow] = center(win, 'close');
-        check(Math.abs(cx - f.x - 14) <= 0.6 && Math.abs(cyNow - f.y - 23) <= 1,
-            'margem de 8 px e centro na altura da barra', `${cx - f.x},${cyNow - f.y}`);
+        check(Math.abs(cx - f.x - 24) <= 0.6 && Math.abs(cyNow - f.y - 23) <= 1,
+            'margem da referência e centro na altura da barra', `${cx - f.x},${cyNow - f.y}`);
         check(d._mask?.cover.mapped, 'nativos mascarados');
-        check(d._shadow?.visible && d._shadow.opacity > 0, 'sombra ligada');
+        check(!d._shadow, 'somente botões: sem sombra');
+        settings().set_boolean('buttons-only', false);
+        await sleep(500);
+        check(d._shadow?.visible && d._shadow.opacity > 0, 'somente botões desligado: sombra ligada');
 
         await mouse.move(...center(win, 'minimize'));
         await sleep(300);
@@ -198,7 +201,7 @@ const tests = {
         await sleep(400);
         check(win.get_frame_rect().x > f3.x + 20, 'arrastar a barra move a janela', `${right}`);
         const [mx] = center(win, 'close');
-        check(Math.abs(mx - win.get_frame_rect().x - 14) <= 1, 'botões seguem a janela');
+        check(Math.abs(mx - win.get_frame_rect().x - 24) <= 1, 'botões seguem a janela');
 
         win.make_fullscreen();
         await sleep(700);
@@ -237,6 +240,7 @@ const tests = {
         check(await waitFor(() => win.minimized, 3000), 'amarelo minimiza');
         proc.force_exit();
         other.proc.force_exit();
+        settings().reset('buttons-only');
         await sleep(800);
     },
 
@@ -270,6 +274,8 @@ const tests = {
             return {max, names: [...names].join(), minimized};
         };
         const d = deco(win);
+        settings().set_boolean('buttons-only', false);
+        await sleep(300);
         // Devagar na primeira vez, para a captura pegar o meio do caminho.
         (orla ?? settings()).set_int(orla ? 'minimize-duration' : 'genie-duration', 1000);
         let r = await run(`genie-${orlaOn ? 'orla' : 'alone'}`);
@@ -298,6 +304,10 @@ const tests = {
             check(d._shadow.opacity > 0, 'sombra voltou depois da animação do GNOME');
             settings().reset('genie-enabled');
         }
+        settings().set_boolean('buttons-only', true);
+        r = await run();
+        check(r.names !== 'aerolights-genie', 'somente botões: sem genie do AeroLights', JSON.stringify(r));
+        settings().reset('buttons-only');
         proc.force_exit();
         await sleep(800);
     },
@@ -356,7 +366,7 @@ const tests = {
         const set = p => settings().set_string('profiles', JSON.stringify({'org.gnome.texteditor': p}));
         set({mode: 'off'});
         await sleep(200);
-        check(!deco(win)._lights && deco(win)._shadow, 'perfil "off": sem botões, com sombra');
+        check(!deco(win)._lights, 'perfil "off": sem botões');
         set({corner: 'right', dx: 5});
         await sleep(300);
         const f = win.get_frame_rect();
@@ -391,7 +401,7 @@ const tests = {
             await sleep(800);
             const f = win.get_frame_rect();
             const [cx, cy] = center(win, 'close');
-            check(Math.abs(cx - f.x - 14) <= 1 && Math.abs(cy - f.y - 23) <= 1,
+            check(Math.abs(cx - f.x - 24) <= 1 && Math.abs(cy - f.y - 23) <= 1,
                 `monitor ${i} (escala ${global.display.get_monitor_scale(i)}): posição certa`, `${cx - f.x},${cy - f.y}`);
             await mouse.click(...center(win, 'maximize'));
             await sleep(700);
@@ -482,7 +492,7 @@ const tests = {
             if (css) {
                 check(d?.decision.strategy === 'css' && !d._lights && !d._mask, `app ${name}: só o CSS, sem overlay`, d?.decision.reason);
                 await shot(`app-${name}`);
-                await new Mouse().move(f.x + 14, f.y + 23);
+                await new Mouse().move(f.x + 28, f.y + 29);
                 await sleep(500);
                 await shot(`app-${name}-hover`);
                 await new Mouse().move(f.x + 500, f.y + 400);
@@ -505,10 +515,12 @@ const tests = {
             log('INFO geometria', JSON.stringify({app: name, b: g.buttons, n: g.native, strategy: g.strategy}));
             const phys = v => Math.abs(v - Math.round(v)) < 0.02;
             check(phys(g.buttons.physicalSize) && phys(g.buttons.physicalPitch) &&
-                Math.abs(g.buttons.size - 12) <= 0.5 && Math.abs(g.buttons.pitch - 20) <= 0.5,
-                `app ${name}: 12 px e passo de 20 px, em pixels inteiros`);
-            check(Math.abs(g.buttons.centerY - g.buttons.headerCenterY) <= 0.6, `app ${name}: centro na altura da barra`);
-            if (GLib.getenv('AL_STRIPS')) {
+                Math.abs(g.buttons.size - 20) <= 0.5 && Math.abs(g.buttons.pitch - 33) <= 0.5,
+                `app ${name}: D = 20 e passo de 33, em pixels inteiros`);
+            check(Math.abs(g.buttons.centerY - g.buttons.expectedCenterY) <= 0.6, `app ${name}: centro na altura da barra`);
+            const strips = async suffix => {
+                if (!GLib.getenv('AL_STRIPS'))
+                    return;
                 const {sampleWindow} = await import(`file://${Main.extensionManager.lookup(UUID).path}/lib/sampler.js`);
                 const GdkPixbuf = (await import('gi://GdkPixbuf')).default;
                 const fr = w.get_frame_rect();
@@ -516,9 +528,10 @@ const tests = {
                     const i = await sampleWindow(w.get_compositor_private(), {x, y: fr.y, width: 220, height: 72},
                         [d._lights, d._mask?.cover]);
                     GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(i.data), GdkPixbuf.Colorspace.RGB, i.channels === 4,
-                        8, i.width, i.height, i.stride).savev(`${OUT}/strip-${name}-${side}.png`, 'png', [], []);
+                        8, i.width, i.height, i.stride).savev(`${OUT}/strip-${name}${suffix}-${side}.png`, 'png', [], []);
                 }
-            }
+            };
+            await strips('');
             if (native !== undefined)
                 check((g.native?.side ?? 'none') === native, `app ${name}: nativos ${native}`, JSON.stringify(g.native));
             await shot(`app-${name}`);
@@ -558,6 +571,11 @@ const tests = {
             await mouse.click(...center(w, 'maximize'));
             await sleep(900);
             check(w.is_maximized(), `app ${name}: clique no verde maximiza`);
+            await sleep(1800);
+            await strips('-max');
+            const gm = d.describe();
+            if (native !== undefined)
+                check((gm.native?.side ?? 'none') === native && d._confirmed, `app ${name}: nativos ${native} também maximizada`, JSON.stringify(gm.native));
             await shot(`app-${name}-max`);
             await mouse.click(...center(w, 'close'));
             const closed = await waitFor(() => !global.get_window_actors().some(a => a.meta_window === w), 4000);

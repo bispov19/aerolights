@@ -25,8 +25,7 @@ for w in windows:
     if b:
         print(f"  botões x={b['x']} y={b['y']} diâmetro={b['size']} passo={b['pitch']} "
               f"(físico {b['physicalSize']}/{b['physicalPitch']})")
-        off = b['centerY'] - b['headerCenterY']
-        print(f"  centro dos botões {b['centerY']}, da barra {b['headerCenterY']} (diferença {off:+.2f})")
+        print(f"  centro dos botões {b['centerY']}, da barra {b['barCenterY']}, pedido {b['expectedCenterY']}")
         n = w.get('native')
         print(f"  nativos: {n['side']}, passo {n['pitch']}, mascarados: {n['masked']}" if n else '  nativos: nenhum')
 P

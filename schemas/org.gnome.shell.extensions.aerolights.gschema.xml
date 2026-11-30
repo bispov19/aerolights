@@ -13,21 +13,17 @@
       <summary>Draw buttons and shadows (master switch)</summary>
     </key>
 
+    <key name="buttons-only" type="b">
+      <default>true</default>
+      <summary>Buttons only</summary>
+      <description>Draw the three buttons and nothing else: no shadow and no Genie effect.</description>
+    </key>
+
     <!-- Buttons -->
     <key name="button-size" type="i">
-      <range min="8" max="32"/>
-      <default>12</default>
-      <summary>Diameter of each button, in logical pixels</summary>
-    </key>
-    <key name="button-spacing" type="i">
-      <range min="0" max="40"/>
-      <default>8</default>
-      <summary>Gap between buttons, in logical pixels</summary>
-    </key>
-    <key name="margin-x" type="i">
-      <range min="0" max="200"/>
-      <default>8</default>
-      <summary>Distance from the window's side edge</summary>
+      <range min="12" max="32"/>
+      <default>20</default>
+      <summary>Diameter (D) of each button, in logical pixels. Spacing and margins follow it.</summary>
     </key>
     <key name="offset-x" type="i">
       <range min="-200" max="200"/>
@@ -40,15 +36,15 @@
       <summary>Vertical shift applied to every app</summary>
     </key>
     <key name="color-close" type="s">
-      <default>'#FF5F57'</default>
+      <default>'#FE6D62'</default>
       <summary>Close button color</summary>
     </key>
     <key name="color-minimize" type="s">
-      <default>'#FEBC2E'</default>
+      <default>'#FDB733'</default>
       <summary>Minimize button color</summary>
     </key>
     <key name="color-maximize" type="s">
-      <default>'#28C840'</default>
+      <default>'#62CC2D'</default>
       <summary>Maximize button color</summary>
     </key>
     <key name="color-unfocused" type="s">
@@ -114,14 +110,5 @@
       <summary>Draw the measured geometry on top of the windows</summary>
     </key>
 
-    <!-- Written by the setup assistant -->
-    <key name="gtk-css-flatpak" type="b">
-      <default>false</default>
-      <summary>Flatpak apps were allowed to read the GTK style</summary>
-    </key>
-    <key name="backups" type="s">
-      <default>'{}'</default>
-      <summary>What the assistant changed, to be able to revert it (JSON)</summary>
-    </key>
   </schema>
 </schemalist>

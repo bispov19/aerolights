@@ -8,5 +8,21 @@
   "x11-left": {"side": "left", "cy": 19, "pitch": 36},
   "discord-right": {"side": "right", "cy": 16, "pitch": 36},
   "discord-left": {"side": "left", "cy": null},
-  "vscode-right": {"side": "right", "cy": null}
+  "vscode-right": {"side": "right", "cy": null},
+  "vscode@133-left": {"side": "left", "cy": 17.5, "pitch": 32},
+  "vscode@133-right": {"side": "right", "cy": null},
+  "vscode-max@133-left": {"side": "left", "cy": 17.5, "pitch": 31.5},
+  "vscode-max@133-right": {"side": "right", "cy": null},
+  "vscode-native@133-left": {"side": "left", "cy": 18, "pitch": 34},
+  "brave-vertical@133-left": {"side": "left", "cy": 20, "pitch": 32},
+  "brave-vertical-max@133-left": {"side": "left", "cy": 19.6, "pitch": 34.4},
+  "brave-vertical@133-right": {"side": "right", "cy": null},
+  "claude-max@133-left": {"side": "left", "cy": 18.2, "pitch": 37},
+  "discord@133-right": {"side": "right", "cy": 15.5, "pitch": 36},
+  "discord-max@133-right": {"side": "right", "cy": 16, "pitch": 36},
+  "firefox-max@133-left": {"side": "left", "cy": 22, "pitch": 37},
+  "firefox@133-right": {"side": "right", "cy": null},
+  "nautilus@133-left": {"side": "left", "cy": 23, "pitch": 37},
+  "nautilus@133-right": {"side": "right", "cy": null},
+  "x11-max@133-left": {"side": "left", "cy": 19, "pitch": 36}
 }

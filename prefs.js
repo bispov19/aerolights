@@ -29,7 +29,7 @@ function aboutInfo(metadata, extensionPath) {
         features: [
             'Fechar, minimizar e maximizar em qualquer janela',
             'Perfis por aplicativo',
-            'Assistente de configuração com desfazer',
+            'Só mexe nos botões: nunca altera outros apps',
             'Sombra suave, mais forte na janela com foco',
             'Efeito genie compartilhado com a Orla Dock',
             'Vários monitores, escalas fracionadas e HiDPI',

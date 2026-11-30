@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: LicenseRef-MIT-Attribution
 # see LICENSE file
 #
-# Testa o assistente (num HOME temporário) e abre todas as abas das
+# Testa métricas, perfis e detecção, e abre todas as abas das
 # preferências nos temas claro e escuro, num compositor sem janela. Não toca
 # nas suas configurações. OUT=pasta guarda as capturas.
 set -uo pipefail
@@ -20,7 +20,7 @@ glib-compile-schemas "$ROOT/schemas"
 FAILS=0
 
 env -i PATH="$PATH" LANG=pt_BR.UTF-8 HOME="$WORK/home" GSETTINGS_BACKEND=memory \
-    gjs -m "$ROOT/tests/assistant.js" "$ROOT" || FAILS=$((FAILS + 1))
+    gjs -m "$ROOT/tests/unit.js" "$ROOT" || FAILS=$((FAILS + 1))
 
 env -i PATH="$PATH" LANG=pt_BR.UTF-8 HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/runtime" \
     XDG_CONFIG_HOME="$WORK/config" XDG_DATA_HOME="$WORK" XDG_DATA_DIRS=/usr/local/share:/usr/share \

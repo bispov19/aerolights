@@ -20,10 +20,10 @@ none() {
 SHELL_JS=(extension.js lib/*.js)
 PREFS_JS=(prefs.js prefs/*.js)
 SOURCES=("${SHELL_JS[@]}" "${PREFS_JS[@]}" prefs.css schemas/*.xml scripts/*.sh icons/*.svg
-    store/icon.svg tests/*.js scripts/*.js tests/prefs/*.js tests/shell/*/*.js)
+    store/icon.svg tests/*.js tests/*.py tests/prefs/*.js tests/shell/*/*.js)
 
 bad=0
-for f in "${SHELL_JS[@]}" "${PREFS_JS[@]}" tests/assistant.js tests/fixture.js tests/prefs/*.js tests/shell/*/*.js; do
+for f in "${SHELL_JS[@]}" "${PREFS_JS[@]}" tests/unit.js tests/fixture.js tests/prefs/*.js tests/shell/*/*.js; do
     out=$(gjs -c "const [, b] = imports.gi.GLib.file_get_contents('$f');
         try { Reflect.parse(new TextDecoder().decode(b), {target: 'module'}); } catch (e) { print('$f: ' + e); }")
     [ -n "$out" ] && { echo "$out"; bad=1; }
@@ -41,9 +41,9 @@ glib-compile-schemas --strict --dry-run schemas && ok "schema" || fail "schema"
 
 bad=0
 for f in "${SOURCES[@]}"; do
-    head -8 "$f" | grep -q 'AeroLights' && head -8 "$f" | grep -q 'Copyright (c) 2026 Vinícius de Souza Bispo' &&
-        head -8 "$f" | grep -q 'SPDX-License-Identifier: LicenseRef-MIT-Attribution' &&
-        head -8 "$f" | grep -q 'see LICENSE file' || { echo "     sem cabeçalho: $f"; bad=1; }
+    head -9 "$f" | grep -q 'AeroLights' && head -9 "$f" | grep -q 'Copyright (c) 2026 Vinícius de Souza Bispo' &&
+        head -9 "$f" | grep -q 'SPDX-License-Identifier: LicenseRef-MIT-Attribution' &&
+        head -9 "$f" | grep -q 'see LICENSE file' || { echo "     sem cabeçalho: $f"; bad=1; }
 done
 [ $bad = 0 ] && ok "cabeçalhos de licença" || fail "cabeçalhos de licença"
 
@@ -52,7 +52,7 @@ import re
 m, x = open('lib/metrics.js').read(), open('schemas/org.gnome.shell.extensions.aerolights.gschema.xml').read()
 default = lambda k: re.search(rf'name="{k}".*?<default>(.*?)</default>', x, re.S).group(1).strip("'")
 const = lambda n: re.search(rf'export const {n} = (\d+)', m).group(1)
-assert (default('button-size'), default('button-spacing'), default('margin-x')) == (const('SIZE'), const('GAP'), const('MARGIN'))
+assert default('button-size') == const('SIZE')
 for k in ('close', 'minimize', 'maximize'):
     assert default(f'color-{k}') == re.search(rf"{k}: \{{fill: '(#\w+)'", m).group(1)
 P
@@ -61,6 +61,11 @@ none "o Shell não importa GTK" grep -nE "from 'gi://(Gtk|Gdk|Adw)['?]" "${SHELL
 none "as preferências não importam o Shell" grep -nE "from 'gi://(St|Clutter|Meta|Shell)['?]|org/gnome/shell/ui" "${PREFS_JS[@]}"
 none "sem API antiga" grep -nE "\bLang\.|\bMainloop\.|ByteArray|\beval\(|run_dispose" "${SHELL_JS[@]}" "${PREFS_JS[@]}"
 none "sem E/S síncrona no Shell" grep -nE "file_get_contents|load_contents\(|spawn_sync|call_sync" "${SHELL_JS[@]}"
+
+none "nunca escreve em arquivos nem em configurações de outros" \
+    grep -nE "replace_contents|file_set_contents|create_async|\.replace\(null|g_file_set|spawn|Subprocess|MEMORY_OUT_FILE" "${SHELL_JS[@]}" "${PREFS_JS[@]}"
+foreign=$(grep -nE "new Gio.Settings\(\{schema_id" "${SHELL_JS[@]}" "${PREFS_JS[@]}" | grep -vE "org.gnome.desktop.(wm.preferences|peripherals.mouse|interface)'|org.gnome.shell'")
+[ -z "$foreign" ] && ok "só lê opções do GNOME" || { fail "opções de outros"; echo "$foreign"; }
 
 ORLA=../orla-dock/lib
 if [ -f $ORLA/genieMath.js ]; then

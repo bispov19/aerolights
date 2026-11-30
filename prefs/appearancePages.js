@@ -28,16 +28,18 @@ export function buttonsPage(settings) {
     const main = new Adw.PreferencesGroup();
     main.add(switchRow(settings, 'enabled', 'Ativar o AeroLights',
         'Desligado, nenhuma janela ganha botões nem sombra'));
+    main.add(switchRow(settings, 'buttons-only', 'Somente botões',
+        'A AeroLights mexe só nos três botões. Desligado, valem também as abas Sombra e Genie. ' +
+        'Em nenhum dos casos ela altera tema, configuração ou arquivo de algum app.'));
     page.add(main);
 
     const geometry = new Adw.PreferencesGroup({
         title: 'Tamanho e posição',
-        description: 'Em pixels lógicos, iguais em qualquer escala de tela. O padrão é o do macOS. ' +
-            'A altura é sempre o centro da barra de cada app, medida na hora.',
+        description: 'Em pixels lógicos, iguais em qualquer escala de tela. A altura é a da referência; em apps ' +
+            'com barra mais baixa, o centro da barra.',
     });
-    geometry.add(spinRow(settings, 'button-size', 'Tamanho'));
-    geometry.add(spinRow(settings, 'button-spacing', 'Espaçamento'));
-    geometry.add(spinRow(settings, 'margin-x', 'Margem lateral'));
+    geometry.add(spinRow(settings, 'button-size', 'Tamanho (D)',
+        'Diâmetro de cada botão. Espaço e margens acompanham, na proporção da referência.'));
     geometry.add(spinRow(settings, 'offset-x', 'Deslocamento horizontal', 'Somado em todos os apps'));
     geometry.add(spinRow(settings, 'offset-y', 'Deslocamento vertical', 'Somado em todos os apps'));
     page.add(geometry);
@@ -57,7 +59,7 @@ export function buttonsPage(settings) {
 
     const reset = new Adw.PreferencesGroup();
     reset.add(resetRow(settings, 'Restaurar botões padrão', [
-        'button-size', 'button-spacing', 'margin-x', 'offset-x', 'offset-y',
+        'button-size', 'offset-x', 'offset-y',
         'color-close', 'color-minimize', 'color-maximize', 'color-unfocused']));
     page.add(reset);
     return page;
@@ -68,9 +70,12 @@ export function shadowPage(settings) {
     page.add(previewGroup(settings));
 
     const group = new Adw.PreferencesGroup({
-        description: 'Somada à sombra que o próprio app já desenha. Janelas maximizadas e em tela cheia não têm sombra.',
+        description: 'Somada à sombra que o próprio app já desenha. Janelas maximizadas e em tela cheia não têm sombra. ' +
+            'Só vale com "Somente botões" desligado.',
     });
     group.add(switchRow(settings, 'shadow-enabled', 'Sombra de janela'));
+    settings.bind('buttons-only', group, 'sensitive',
+        Gio.SettingsBindFlags.GET | Gio.SettingsBindFlags.INVERT_BOOLEAN);
     const details = [
         spinRow(settings, 'shadow-size', 'Alcance', 'Até onde a sombra vai, em pixels'),
         spinRow(settings, 'shadow-offset', 'Deslocamento para baixo'),
@@ -124,7 +129,8 @@ export function geniePage(settings, window) {
 
     const group = new Adw.PreferencesGroup({
         title: 'Minimizar e restaurar',
-        description: 'A janela vai para o ícone do app na dock ou no painel. Sem ícone, vai para o centro inferior da tela.',
+        description: 'A janela vai para o ícone do app na dock ou no painel. Sem ícone, vai para o centro inferior da tela. ' +
+            'Só vale com "Somente botões" desligado.',
     });
     const enable = switchRow(settings, 'genie-enabled', 'Efeito genie',
         'Desligado, vale a animação do GNOME (ou a da Orla Dock)');
@@ -139,12 +145,14 @@ export function geniePage(settings, window) {
             shell.get_strv('enabled-extensions').includes(ORLA_UUID) &&
             !shell.get_strv('disabled-extensions').includes(ORLA_UUID);
         notice.visible = active;
-        enable.sensitive = !active;
-        duration.sensitive = !active && settings.get_boolean('genie-enabled');
+        const only = settings.get_boolean('buttons-only');
+        enable.sensitive = !active && !only;
+        duration.sensitive = !active && !only && settings.get_boolean('genie-enabled');
     };
     const ids = [
         [shell, shell.connect('changed', sync)],
         [settings, settings.connect('changed::genie-enabled', sync)],
+        [settings, settings.connect('changed::buttons-only', sync)],
     ];
     if (orla)
         ids.push([orla, orla.connect('changed::minimize-effect', sync)]);

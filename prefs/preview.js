@@ -13,7 +13,7 @@ import Gsk from 'gi://Gsk';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 
-import {DEFAULT_HEADER, KINDS, UNFOCUSED, borderOf, drawDot, drawGlyph} from '../lib/metrics.js';
+import {KINDS, UNFOCUSED, drawDot, drawGlyph, geometry} from '../lib/metrics.js';
 import {shadowMetrics} from '../lib/shadowMath.js';
 
 const STATES = [
@@ -21,10 +21,12 @@ const STATES = [
     {label: 'Sem foco', focused: false, hover: false},
     {label: 'Mouse em cima', focused: true, hover: true},
 ];
-const HEIGHT = 250;
+const HEIGHT = 300;
 const TOP = 42;
-const WINDOW_HEIGHT = 128;
-const GAP = 34;
+const WINDOW_HEIGHT = 178;
+const GAP = 26;
+const TOOLBAR = 46;             // a linha de ícones abaixo da barra
+const ICON = 16;                // ícones da referência, para comparar com D
 
 const rect = (x, y, w, h) => new Graphene.Rect().init(x, y, w, h);
 
@@ -69,7 +71,7 @@ class AeroLightsPreview extends Gtk.Widget {
         const shape = new Gsk.RoundedRect();
         shape.init_from_rect(rect(x, y, w, h), 10);
 
-        if (s.get_boolean('shadow-enabled')) {
+        if (s.get_boolean('shadow-enabled') && !s.get_boolean('buttons-only')) {
             const m = shadowMetrics(s.get_int('shadow-size'), s.get_int('shadow-offset'));
             const strength = s.get_int(state.focused ? 'shadow-focused' : 'shadow-unfocused') / 100;
             // O desfoque do GSK é o dobro do sigma.
@@ -79,23 +81,47 @@ class AeroLightsPreview extends Gtk.Widget {
 
         snapshot.push_rounded_clip(shape);
         snapshot.append_color(color('#242428'), rect(x, y, w, h));
-        snapshot.append_color(color('#34343a'), rect(x, y, w, DEFAULT_HEADER));
+        const g = geometry(s.get_int('button-size'));
+        snapshot.append_color(color('#dce7e2'), rect(x, y, w, g.bar));
+        snapshot.append_color(color('#f4faf7'), rect(x, y + g.bar, w, h - g.bar));
+        this._drawToolbar(snapshot, x, y + g.bar, w);
 
         // O mesmo desenho do Shell (lib/metrics.js).
-        const size = s.get_int('button-size');
-        const pitch = size + s.get_int('button-spacing');
-        const left = x + s.get_int('margin-x') + s.get_int('offset-x');
-        const top = y + (DEFAULT_HEADER - size) / 2 + s.get_int('offset-y');
-        const gray = s.get_string('color-unfocused') || UNFOCUSED.dark;
+        const {size, pitch} = g;
+        const left = x + g.left + s.get_int('offset-x');
+        const top = y + g.centerY - size / 2 + s.get_int('offset-y');
+        const gray = s.get_string('color-unfocused') || UNFOCUSED.light;
         KINDS.forEach((kind, i) => {
             const fill = state.focused ? s.get_string(`color-${kind}`) : gray;
             const cr = snapshot.append_cairo(rect(left + i * pitch, top, size, size));
             cr.translate(left + i * pitch, top);
-            drawDot(cr, size, fill, borderOf(fill));
+            drawDot(cr, size, fill);
             if (state.hover)
                 drawGlyph(cr, size, kind);
             cr.$dispose();
         });
         snapshot.pop();
+    }
+
+    /** ← → ⟳ de 16 px, como na imagem de referência. */
+    _drawToolbar(snapshot, x, y, w) {
+        const cr = snapshot.append_cairo(rect(x, y, w, TOOLBAR));
+        cr.setLineWidth(1.6);
+        const cy = y + TOOLBAR / 2;
+        const arrow = (ax, dir, alpha) => {
+            cr.setSourceRGBA(0.15, 0.25, 0.22, alpha);
+            cr.moveTo(ax - dir * ICON / 2, cy);
+            cr.lineTo(ax + dir * ICON / 2, cy);
+            cr.moveTo(ax + dir * (ICON / 2 - 7), cy - 7);
+            cr.lineTo(ax + dir * ICON / 2, cy);
+            cr.lineTo(ax + dir * (ICON / 2 - 7), cy + 7);
+            cr.stroke();
+        };
+        arrow(x + 30, -1, 1);
+        arrow(x + 78, 1, 0.45);
+        cr.setSourceRGBA(0.15, 0.25, 0.22, 1);
+        cr.arc(x + 126, cy, 7, 0.3, 5.4);
+        cr.stroke();
+        cr.$dispose();
     }
 });

@@ -3,36 +3,24 @@
 // SPDX-License-Identifier: LicenseRef-MIT-Attribution
 // see LICENSE file
 //
-// appsPage.js — aba "Apps": assistente, perfis por aplicativo e ignorados.
+// appsPage.js — aba "Apps": orientações, perfis por aplicativo e ignorados.
+//
+// As orientações são só leitura: a AeroLights nunca escreve na configuração de
+// outro app.
 
 import Adw from 'gi://Adw';
-import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
-import {Assistant} from './assistant.js';
 import {chooseApp, switchRow} from './rows.js';
 import {BUILTIN, MODES, mergedProfile, normalizeId, parseProfiles} from '../lib/profiles.js';
 
-const MODE_NAMES = ['Automático', 'Forçado por cima', 'Sem botões'];
-const MODE_SHORT = {auto: 'automático', forced: 'forçado por cima', off: 'sem botões'};
-const FLATPAK_COMMAND = 'flatpak override --user --filesystem=xdg-config/gtk-4.0:ro --filesystem=xdg-config/gtk-3.0:ro';
-const FLATPAK_UNDO = 'flatpak override --user --nofilesystem=xdg-config/gtk-4.0 --nofilesystem=xdg-config/gtk-3.0';
-
-function button(label, onClicked, css = []) {
-    const b = new Gtk.Button({label, valign: Gtk.Align.CENTER, css_classes: css});
-    b.connect('clicked', onClicked);
-    return b;
-}
-
-function showChanges(window, title, changes) {
-    const dialog = new Adw.AlertDialog({heading: title, body: changes.join('\n')});
-    dialog.add_response('ok', 'OK');
-    dialog.present(window);
-}
+const MODE_NAMES = ['Automático', 'Sem botões'];
+const MODE_SHORT = {auto: 'automático', off: 'sem botões'};
 
 export function appsPage(settings, window) {
     const page = new Adw.PreferencesPage({title: 'Apps', icon_name: 'view-app-grid-symbolic'});
-    page.add(assistantGroup(settings, window));
+    page.add(guideGroup());
     page.add(profilesGroup(settings, window));
 
     const behavior = new Adw.PreferencesGroup({title: 'Duplo clique'});
@@ -44,116 +32,24 @@ export function appsPage(settings, window) {
     return page;
 }
 
-// ---------- Assistente ----------
+// ---------- Orientações (só leitura) ----------
 
-function assistantGroup(settings, window) {
-    const assistant = new Assistant(settings);
+function guideGroup() {
     const group = new Adw.PreferencesGroup({
-        title: 'Assistente',
-        description: 'Ajusta cada app para os botões encaixarem melhor. Tudo o que é mudado aparece na hora e pode ser desfeito.',
+        title: 'Como cada app é tratado',
+        description: 'Os botões do app são escondidos e os da AeroLights entram no lugar. Nada é alterado no app.',
     });
-    let rows = [];
-
-    const run = (title, fn) => {
-        try {
-            const changes = fn();
-            rebuild();
-            if (changes?.length)
-                showChanges(window, title, changes);
-        } catch (e) {
-            showChanges(window, 'Não deu certo', [String(e.message ?? e)]);
-        }
-    };
-    const add = (title, subtitle, ...suffixes) => {
-        const row = new Adw.ActionRow({title, subtitle, subtitle_lines: 0, use_markup: false});
-        suffixes.filter(s => s).forEach(s => row.add_suffix(s));
-        group.add(row);
-        rows.push(row);
-    };
-
-    const rebuild = () => {
-        rows.forEach(row => group.remove(row));
-        rows = [];
-
-        add('Botões nativos à esquerda',
-            assistant.layoutReady ? 'Pronto: fechar, minimizar e maximizar à esquerda'
-                : `Atual: "${assistant.buttonLayout}". Sem isto, os botões do app ficam em outro canto e o AeroLights não os cobre.`,
-            !assistant.layoutReady && button('Aplicar', () => run('Alterado', () => assistant.applyLayout()), ['suggested-action']),
-            assistant.backups.layout && button('Desfazer', () => run('Desfeito', () => assistant.revertLayout())));
-
-        add('Duplo clique na barra do sistema',
-            assistant.doubleClickReady ? 'Pronto: maximiza e restaura' : 'Hoje o GNOME não maximiza com duplo clique',
-            !assistant.doubleClickReady &&
-                button('Aplicar', () => run('Alterado', () => assistant.applyDoubleClick()), ['suggested-action']),
-            assistant.backups.doubleClick && button('Desfazer', () => run('Desfeito', () => assistant.revertDoubleClick())));
-
-        const gtk = assistant.gtkApplied;
-        add('Apps GTK e libadwaita',
-            gtk ? 'Modo: barra nativa. O próprio GTK desenha os botões, pelo gtk.css. Reabra os apps para ver.'
-                : 'Modo: forçado por cima. Aplicar põe um bloco no gtk.css, e o próprio GTK passa a desenhar os botões.',
-            gtk && !assistant.gtkCurrent &&
-                button('Atualizar', () => run('Atualizado', () => assistant.applyGtk()), ['suggested-action']),
-            gtk ? button('Desfazer', () => run('Desfeito', () => assistant.revertGtk()))
-                : button('Aplicar', () => run('Alterado', () => assistant.applyGtk()), ['suggested-action']));
-
-        if (gtk) {
-            const copy = new Gtk.Button({
-                icon_name: 'edit-copy-symbolic', tooltip_text: 'Copiar comando',
-                valign: Gtk.Align.CENTER, css_classes: ['flat'],
-            });
-            copy.connect('clicked', () => window.get_clipboard().set(FLATPAK_COMMAND));
-            const done = new Gtk.Switch({
-                valign: Gtk.Align.CENTER, active: settings.get_boolean('gtk-css-flatpak'),
-                tooltip_text: 'Já rodei o comando',
-            });
-            done.connect('notify::active', () => settings.set_boolean('gtk-css-flatpak', done.active));
-            add('Apps Flatpak',
-                'Sem permissão, ficam no modo forçado por cima. Para eles lerem o gtk.css, rode o comando no terminal, reabra os apps e ligue a chave ao lado:\n' +
-                `${FLATPAK_COMMAND}\nPara desfazer: ${FLATPAK_UNDO}`, copy, done);
-        } else {
-            add('Apps Flatpak', 'Modo: forçado por cima, com os botões do app escondidos. Não precisa de permissão.');
-        }
-
-        for (const {name, path} of assistant.vscodeTargets()) {
-            let native = false, problem = null;
-            try {
-                native = assistant.vscodeMode(path) === 'native';
-            } catch (e) {
-                problem = e.message;
-            }
-            const canRevert = assistant.vscodeCanRevert(path);
-            add(name, problem ?? (native
-                ? 'Modo: barra nativa, com os botões dela escondidos. Reinicie o VS Code se acabou de mudar.'
-                : 'Modo: forçado por cima, com os botões do VS Code escondidos. Opcional: ' +
-                    'Aplicar usa window.titleBarStyle = "native". Não mexe em window.controlsStyle: ' +
-                    'com "hidden", o VS Code tira o espaço dos botões.'),
-            !native && !problem && button('Aplicar', () => run('Alterado', () => assistant.applyVscode(path)), ['suggested-action']),
-            native && canRevert && button('Desfazer', () => run('Desfeito', () => assistant.revertVscode(path))));
-        }
-
-        for (const {name, key, path} of assistant.chromiumTargets()) {
-            const scheme = key === 'brave' ? 'brave' : 'chrome';
-            add(name, assistant.chromiumSystemFrame(path)
-                ? 'A barra do sistema está pedida no navegador. No GNOME/Wayland ela não existe e o modo continua ' +
-                    'forçado por cima; via XWayland, o modo é barra nativa + AeroLights.'
-                : 'Modo: forçado por cima, com os botões do navegador escondidos. A barra do sistema fica em ' +
-                    `${scheme}://settings/appearance → "Usar barra de título e bordas do sistema", mas só tem efeito ` +
-                    'via XWayland (abra o navegador com --ozone-platform=x11).');
-        }
-
-        if (GLib.file_test(GLib.build_filenamev([GLib.get_user_config_dir(), 'discord']), GLib.FileTest.IS_DIR)) {
-            add('Discord', 'Modo: forçado por cima. O Discord cria a janela sem barra (frame: false) e não tem ' +
-                'opção para mudar; os botões dele, à direita, ficam escondidos e sem clique.');
-        }
-    };
-
-    const ids = ['button-size', 'button-spacing', 'color-close', 'color-minimize',
-        'color-maximize', 'color-unfocused'].map(key => settings.connect(`changed::${key}`, rebuild));
-    window.connect('close-request', () => {
-        ids.forEach(id => settings.disconnect(id));
-        return false;
-    });
-    rebuild();
+    const add = (title, subtitle) => group.add(new Adw.ActionRow({
+        title, subtitle, subtitle_lines: 0, use_markup: false,
+    }));
+    const layout = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.preferences'}).get_string('button-layout');
+    add('Posição dos botões nativos', layout.split(':')[0].includes('close')
+        ? `À esquerda (${layout}): o espaço deles vira o da AeroLights.`
+        : `À direita (${layout}). Para o app reservar espaço à esquerda, use no GNOME Ajustes: botões da barra de título à esquerda.`);
+    add('VS Code, Brave, Chromium, Claude e GTK', 'Nenhuma mudança necessária. Se você usar a barra de título ' +
+        'nativa do VS Code ou do navegador, por escolha sua, os botões dela também são escondidos.');
+    add('Discord', 'Os botões dele, à direita, são escondidos. As setas ← → são da página e não podem ser movidas sem ' +
+        'modificar o Discord; os botões da AeroLights ficam logo depois delas.');
     return group;
 }
 
@@ -162,7 +58,7 @@ function assistantGroup(settings, window) {
 function profilesGroup(settings, window) {
     const group = new Adw.PreferencesGroup({
         title: 'Perfis por aplicativo',
-        description: 'Ajuste fino, se quiser. No automático, o AeroLights acha e esconde os botões do app sozinho. Tamanho 0 e espaçamento −1 usam o valor automático.',
+        description: 'Ajuste fino, se quiser. Tamanho, espaço e altura são iguais em todos os apps; o perfil só desloca na horizontal, troca o canto ou desliga.',
     });
     const addButton = new Gtk.Button({
         icon_name: 'list-add-symbolic', tooltip_text: 'Adicionar aplicativo',
@@ -203,9 +99,6 @@ function profilesGroup(settings, window) {
 
         for (const [field, title, min, max, fallback] of [
             ['dx', 'Deslocamento horizontal', -400, 400, 0],
-            ['dy', 'Deslocamento vertical', -200, 200, 0],
-            ['size', 'Tamanho', 0, 32, 0],
-            ['spacing', 'Espaçamento', -1, 60, -1],
             ['strip', 'Faixa de duplo clique', 0, 2000, 0],
         ]) {
             const spin = Adw.SpinRow.new_with_range(min, max, 1);
