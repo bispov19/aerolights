@@ -157,7 +157,7 @@ const tests = {
         check(await waitFor(() => d._controls.left, 4000), 'controles nativos detectados');
         await sleep(300);
         const [, cyNow] = center(win, 'close');
-        check(Math.abs(cx - f.x - 24) <= 0.6 && Math.abs(cyNow - f.y - 23) <= 1,
+        check(Math.abs(cx - f.x - 19) <= 0.6 && Math.abs(cyNow - f.y - 23) <= 1,
             'margem da referência e centro na altura da barra', `${cx - f.x},${cyNow - f.y}`);
         check(d._mask?.cover.mapped, 'nativos mascarados');
         check(!d._shadow, 'somente botões: sem sombra');
@@ -201,7 +201,7 @@ const tests = {
         await sleep(400);
         check(win.get_frame_rect().x > f3.x + 20, 'arrastar a barra move a janela', `${right}`);
         const [mx] = center(win, 'close');
-        check(Math.abs(mx - win.get_frame_rect().x - 24) <= 1, 'botões seguem a janela');
+        check(Math.abs(mx - win.get_frame_rect().x - 19) <= 1, 'botões seguem a janela');
 
         win.make_fullscreen();
         await sleep(700);
@@ -326,6 +326,21 @@ const tests = {
         await sleep(800);
     },
 
+    async relayout() {
+        const {proc, win} = await spawn(['gjs', '-m', `${GLib.getenv('AL_TESTS')}/fixture-relayout.js`, '6']);
+        const d = deco(win);
+        check(await waitFor(() => d._controls.left, 4000), 'controles achados antes da mudança');
+        const before = d.describe().buttons.x;
+        check(Math.abs(before - 11) <= 0.6, 'antes: na margem', `${before}`);
+        const moved = await waitFor(() => d._controls.left?.area.x1 > 40, 9000);
+        await sleep(300);
+        const after = d.describe().buttons.x;
+        check(moved && after > 50 && after < 58, 'app ganhou barra lateral: botões acompanham', `${after}`);
+        await shot('relayout');
+        proc.force_exit();
+        await sleep(800);
+    },
+
     async strip(mouse) {
         settings().set_string('profiles', JSON.stringify({
             'org.gnome.texteditor': {strip: 300, corner: 'left'},
@@ -401,7 +416,7 @@ const tests = {
             await sleep(800);
             const f = win.get_frame_rect();
             const [cx, cy] = center(win, 'close');
-            check(Math.abs(cx - f.x - 24) <= 1 && Math.abs(cy - f.y - 23) <= 1,
+            check(Math.abs(cx - f.x - 19) <= 1 && Math.abs(cy - f.y - 23) <= 1,
                 `monitor ${i} (escala ${global.display.get_monitor_scale(i)}): posição certa`, `${cx - f.x},${cy - f.y}`);
             await mouse.click(...center(win, 'maximize'));
             await sleep(700);
@@ -434,7 +449,7 @@ const tests = {
             // Só para medir os botões nativos: sem os nossos por cima.
             settings().set_boolean('enabled', false);
         }
-        for (const {name, argv, env, wait, click, cls, profiles, native, css} of list) {
+        for (const {name, argv, env, wait, click, cls, profiles, native} of list) {
             if (profiles)
                 settings().set_string('profiles', JSON.stringify(profiles));
             else
@@ -489,13 +504,9 @@ const tests = {
             }
             Main.activateWindow(w);
             await sleep(400);
-            if (css) {
-                check(d?.decision.strategy === 'css' && !d._lights && !d._mask, `app ${name}: só o CSS, sem overlay`, d?.decision.reason);
+            if (native === 'off') {
+                check(d?.decision.strategy === 'none' && !d._lights && !d._mask && !d._shadow, `app ${name}: ignorado, sem nada nosso`);
                 await shot(`app-${name}`);
-                await new Mouse().move(f.x + 28, f.y + 29);
-                await sleep(500);
-                await shot(`app-${name}-hover`);
-                await new Mouse().move(f.x + 500, f.y + 400);
                 for (const a of global.get_window_actors())
                     a.meta_window.delete(global.get_current_time());
                 await sleep(1200);
@@ -515,8 +526,8 @@ const tests = {
             log('INFO geometria', JSON.stringify({app: name, b: g.buttons, n: g.native, strategy: g.strategy}));
             const phys = v => Math.abs(v - Math.round(v)) < 0.02;
             check(phys(g.buttons.physicalSize) && phys(g.buttons.physicalPitch) &&
-                Math.abs(g.buttons.size - 20) <= 0.5 && Math.abs(g.buttons.pitch - 33) <= 0.5,
-                `app ${name}: D = 20 e passo de 33, em pixels inteiros`);
+                Math.abs(g.buttons.size - 16) <= 0.5 && Math.abs(g.buttons.pitch - 26) <= 0.5,
+                `app ${name}: D = 16 e passo de 26, em pixels inteiros`);
             check(Math.abs(g.buttons.centerY - g.buttons.expectedCenterY) <= 0.6, `app ${name}: centro na altura da barra`);
             const strips = async suffix => {
                 if (!GLib.getenv('AL_STRIPS'))
@@ -588,6 +599,55 @@ const tests = {
         }
     },
 
+    /** Abre cada app da lista, mede e fecha, sem clicar em nada. */
+    async sweep() {
+        const {sampleWindow} = await import(`file://${Main.extensionManager.lookup(UUID).path}/lib/sampler.js`);
+        const GdkPixbuf = (await import('gi://GdkPixbuf')).default;
+        if (GLib.getenv('AL_SCALES'))
+            await setScales();
+        for (const {name, argv, env, wait, cls} of JSON.parse(GLib.getenv('AL_APPS') || '[]')) {
+            let r;
+            try {
+                r = await spawn(argv, null, env);
+            } catch (e) {
+                log('SWEEP', name, JSON.stringify({erro: e.message}));
+                continue;
+            }
+            if (!r.win) {
+                log('SWEEP', name, JSON.stringify({erro: 'a janela não abriu'}));
+                r.proc.force_exit();
+                continue;
+            }
+            await sleep(wait ?? 2500);
+            const all = global.get_window_actors().map(a => a.meta_window);
+            const w = all.find(x => cls && x.get_wm_class() === cls) ??
+                all.filter(x => deco(x)?._lights).at(-1) ?? r.win;
+            if (w.is_maximized())
+                w.unmaximize();
+            await sleep(400);
+            w.move_resize_frame(true, 100, 100, 1000, 620);
+            Main.activateWindow(w);
+            await sleep(2600);
+            const d = deco(w), f = w.get_frame_rect();
+            log('SWEEP', name, JSON.stringify({cls: w.get_wm_class(), ...d?.describe()}));
+            const i = await sampleWindow(w.get_compositor_private(),
+                {x: f.x, y: f.y, width: f.width, height: Math.min(80, f.height)},
+                [d?._lights, d?._mask?.cover, d?._debug]);
+            if (i) {
+                GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(i.data), GdkPixbuf.Colorspace.RGB, i.channels === 4,
+                    8, i.width, i.height, i.stride).savev(`${OUT}/raw-${name}.png`, 'png', [], []);
+            }
+            await shot(`sweep-${name}`);
+            for (const a of global.get_window_actors())
+                a.meta_window.delete(global.get_current_time());
+            await sleep(700);
+            r.proc.force_exit();
+            for (const a of global.get_window_actors())
+                a.meta_window.kill();
+            await sleep(500);
+        }
+    },
+
     async disable() {
         const {proc, win} = await editor();
         check(countActors() > 0, 'há atores com a extensão ligada');
@@ -630,7 +690,7 @@ export default class AeroLightsTests extends Extension {
         const mouse = new Mouse();
         await mouse.move(400, 500);
         for (const [name, fn] of Object.entries(tests)) {
-            if (ONLY.length ? !ONLY.includes(name) : name === 'apps')
+            if (ONLY.length ? !ONLY.includes(name) : ['apps', 'sweep'].includes(name))
                 continue;
             log('INFO ---', name);
             try {

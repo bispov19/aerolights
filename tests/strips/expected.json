@@ -24,5 +24,13 @@
   "firefox@133-right": {"side": "right", "cy": null},
   "nautilus@133-left": {"side": "left", "cy": 23, "pitch": 37},
   "nautilus@133-right": {"side": "right", "cy": null},
-  "x11-max@133-left": {"side": "left", "cy": 19, "pitch": 36}
+  "x11-max@133-left": {"side": "left", "cy": 19, "pitch": 36},
+  "thunderbird-left": {"side": "left", "cy": 23, "pitch": 37},
+  "boxes-left": {"side": "left", "cy": 23, "pitch": 40},
+  "writer-left": {"side": "left", "cy": 18, "pitch": 34},
+  "solaar-left": {"side": "left", "cy": 18.5, "pitch": 34},
+  "ytmdesktop-left": {"side": "left", "cy": 18, "pitch": 37},
+  "vlc-right": {"side": "right", "cy": 19, "pitch": 36},
+  "contacts-left": {"side": "left", "cy": null},
+  "contacts-right": {"side": "right", "cy": null}
 }

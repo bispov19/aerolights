@@ -14,7 +14,7 @@
 
 ## Description
 
-AeroLights is a native GNOME Shell extension that draws close, minimize and maximize buttons on top of every window, including the ones that draw their own title bar and ignore GTK themes: VS Code, Discord, Brave, Firefox, GTK4/libadwaita apps and Flatpaks.
+AeroLights is a native GNOME Shell extension that draws close, minimize and maximize buttons on top of every window, including the ones that draw their own title bar and ignore GTK themes: VS Code, Brave, Firefox, GTK4/libadwaita apps and Flatpaks.
 
 The buttons are children of the window itself, so they follow it while it moves, resizes, changes workspace and minimizes. They turn gray on unfocused windows, show their symbols when the pointer is over the group, and only react inside the buttons: dragging and clicking the rest of the title bar still belongs to the app.
 
@@ -31,7 +31,7 @@ Botões de janela no estilo do macOS (fechar, minimizar, maximizar) por cima de 
 ## Recursos
 
 - **Somente botões** (padrão): a AeroLights mexe só nos três botões. Nunca escreve em tema, configuração ou arquivo de outro app.
-- **Os mesmos botões em todas as janelas**, proporcionais a um único valor D (20 px, de 12 a 32): 1,65 D entre centros, 1,2 D da borda esquerda, 1,4 D do topo. Em barra mais baixa que 2,8 D, ficam no centro dela.
+- **Os mesmos botões em todas as janelas**, proporcionais a um único valor D (16 px, de 12 a 32): 1,65 D entre centros, 1,2 D da borda esquerda, 1,4 D do topo. Em barras de altura comum, ficam no centro delas.
 - **Como no macOS:** cinza sem foco (claro ou escuro, seguindo a barra do app), símbolos só com o mouse no grupo.
 - **Controles do app escondidos**, sem restos e sem clique. Se o app já tem botões estilo macOS à esquerda, não há um segundo grupo.
 - **Perfis por aplicativo** (só deslocamento horizontal, canto ou desligar), lista de ignorados e modo de depuração.
@@ -43,13 +43,14 @@ A estratégia é uma só (`lib/strategy.js`): botões por cima, nativos escondid
 
 | Janela | Testado |
 | --- | --- |
-| GTK4/libadwaita (Arquivos, Configurações, Terminal…), GTK3 e Flatpak | sim |
+| GTK4/libadwaita (os apps do GNOME), GTK3 e Flatpak | sim |
 | Moldura X11 do sistema (Spotify) | sim |
 | VS Code, barra própria e nativa | sim |
 | Brave, abas horizontais e verticais; Firefox; Claude Desktop | sim |
-| Discord | tela de login, e uma janela que imita a barra dele |
+| Thunderbird (controles depois de uma barra lateral), LibreOffice, Deezer, VLC, Solaar, YouTube Music, LocalSend | sim |
+| Discord | ignorado de propósito: fica como é |
 
-**Como os controles são achados** (`lib/detect.js`): o compositor só vê um retângulo, então o topo da janela é lido e procuramos três símbolos no mesmo passo, um deles um traço. A leitura acontece quando a janela muda (tamanho, estado, escala, monitor, tema) e, com intervalo mínimo, quando o app redesenha. Uma medida só vale como firme depois de duas leituras iguais.
+**Como os controles são achados** (`lib/detect.js`): o compositor só vê um retângulo, então o topo da janela é lido e procuramos o X de fechar com − e □ (ou duas setas) no mesmo passo, em qualquer lugar da barra. Um ou dois botões só valem na borda, e quando a janela não maximiza ou o GNOME está configurado assim. A leitura acontece quando a janela muda (tamanho, estado, escala, monitor, tema) e, com intervalo mínimo, quando o app redesenha. Uma medida só vale como firme depois de duas leituras iguais.
 
 **Como são escondidos** (`lib/nativeMask.js`): uma coluna de 1 px da própria janela, entre dois botões, é esticada por cima deles. É um clone ao vivo, então acompanha tema, foco e degradê sem ler pixels. Um segundo ator recebe os cliques da área e age como barra de título.
 
@@ -80,6 +81,7 @@ gnome-extensions prefs aerolights@bispov19
 ./scripts/test-shell.sh                 # num GNOME Shell descartável, com mouse virtual
 WITH_OTHERS=1 ./scripts/test-shell.sh   # junto com Orla Dock, Soft Corners e Blur my Shell
 MONITORS="1920x1080 3840x2160" SCALES=1.25,2 ONLY=monitors ./scripts/test-shell.sh
+APPS='[{"name":"x","argv":["app"]}]' ONLY=sweep ./scripts/test-shell.sh   # abre, mede e fecha cada app da lista
 ```
 
 Com a extensão ligada, `./scripts/geometry.sh` mostra a posição e o tamanho dos botões de cada janela aberta.
@@ -96,9 +98,9 @@ Com a extensão ligada, `./scripts/geometry.sh` mostra a posição e o tamanho d
 ## Limitações conhecidas
 
 - **Espaço do app:** o Shell não consegue empurrar o conteúdo de um app. Por isso os controles nativos ficam ligados e à esquerda (`close,minimize,maximize:`): o espaço deles vira o nosso.
-- **Discord:** a página não reserva espaço à esquerda. Para não cobrir as setas de navegação, os botões ficam no primeiro espaço livre depois delas. Mover as setas exigiria modificar o Discord, o que a AeroLights não faz.
-- **Controles muito diferentes** (sem o traço de minimizar, ou só um botão) não são reconhecidos: os nossos botões aparecem, mas os do app continuam visíveis.
-- **Barras baixas:** VS Code, Claude, Discord e Brave têm de 33 a 40 px, e a extensão não pode aumentá-las; neles os botões ficam no centro da barra, e não a 1,4 D do topo.
+- **Discord** é ignorado: a página não deixa espaço à esquerda, e mudar isso exigiria modificá-lo. Para usar os botões nele mesmo assim, mude o modo em **Apps**.
+- **Controles sem X de fechar** (desenho totalmente próprio) não são reconhecidos: os nossos botões aparecem num espaço livre, e os do app continuam visíveis.
+- **Altura:** as barras dos apps vão de 33 a 47 px, e a extensão não pode mudá-las; os botões ficam no centro da barra de cada um.
 - **Conteúdo colado nos controles** (ex.: aba do Brave a 103 px): o grupo recua para a esquerda até caber, sem mudar o espaço entre os botões.
 - **Diálogos** não recebem botões.
 - **Sombra no genie:** ela se esconde durante o efeito e volta no fim.

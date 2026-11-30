@@ -57,7 +57,7 @@ env -i HOME="$WORK/home" USER="$USER" PATH="$PATH" LANG=pt_BR.UTF-8 \
         exec gnome-shell --headless --wayland --wayland-display=al-test --force-animations "$@"' _ "${MON[@]}" \
     > "$OUT/shell.log" 2>&1
 
-grep -o 'ALTEST \(PASS\|FAIL\|INFO\).*' "$OUT/shell.log" | sed 's/^ALTEST //'
+grep -o 'ALTEST \(PASS\|FAIL\|INFO\|SWEEP\).*' "$OUT/shell.log" | sed 's/^ALTEST //'
 FAILS=$(grep -c 'ALTEST FAIL' "$OUT/shell.log")
 if ! grep -q 'ALTEST DONE' "$OUT/shell.log"; then
     echo "FAIL os testes não chegaram ao fim"

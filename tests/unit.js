@@ -28,10 +28,12 @@ check(P.resolveMetrics({size: 20}, {dx: 4, size: 14, spacing: 2, dy: 9}).size ==
     P.resolveMetrics({size: 20}, {dy: 9}).dy === 0, 'perfil: só desloca na horizontal');
 check(P.profileKey(['com.microsoft.vscode'], {}) === 'vscode', 'perfil: reconhece o VS Code');
 check(P.mergedProfile('vscode', {vscode: {mode: 'native'}}).mode === undefined, 'perfil: modo antigo vira automático');
+check(P.mergedProfile('discord', {}).mode === 'off' && P.mergedProfile('discord', {discord: {mode: 'auto'}}).mode === 'auto',
+    'perfil: Discord ignorado por padrão');
 for (const scale of [1, 1.25, 4 / 3, 1.5, 2]) {
-    const {size, pitch} = M.snappedGeometry(20, 33, scale);
+    const {size, pitch} = M.snappedGeometry(16, 26, scale);
     const whole = v => Math.abs(v * scale - Math.round(v * scale)) < 1e-9;
-    check(whole(size) && whole(pitch) && Math.abs(size - 20) < 0.5 && Math.abs(pitch - 33) < 0.5,
+    check(whole(size) && whole(pitch) && Math.abs(size - 16) < 0.5 && Math.abs(pitch - 26) < 0.5,
         `métricas: pixels inteiros na escala ${scale.toFixed(2)}`);
 }
 

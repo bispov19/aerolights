@@ -50,14 +50,31 @@ for path in sys.argv[4:]:
             if len(part) > len(best):
                 best = part
         if best:
-            xs, ys = [p[0] for p in best], [p[1] for p in best]
-            out.append(((min(xs) + max(xs) + 1) / 2, (min(ys) + max(ys) + 1) / 2,
-                        max(xs) - min(xs) + 1, max(ys) - min(ys) + 1))
+            # A borda tem uma cor diferente em cada botão; contar pixels "daquela
+            # cor" deslocaria o centro. O que vale é a forma: tudo o que difere
+            # do fundo em volta, com o peso da cobertura.
+            xs, ys = [q[0] for q in best], [q[1] for q in best]
+            cx, cy, r = (min(xs) + max(xs)) // 2, (min(ys) + max(ys)) // 2, (max(xs) - min(xs)) // 2 + 4
+
+            def pixel(x, y):
+                o = (y * n + x) * 3
+                return raw[o:o + 3]
+            bg = pixel(cx, cy - r)
+            weight = {}
+            for y in range(max(0, cy - r), min(h, cy + r + 1)):
+                for x in range(max(0, cx - r), min(n, cx + r + 1)):
+                    diff = max(abs(u - v) for u, v in zip(pixel(x, y), bg))
+                    if diff > 25:
+                        weight[x, y] = min(1, diff / 110)
+            total = sum(weight.values())
+            out.append((sum((x + .5) * w for (x, _), w in weight.items()) / total,
+                        sum((y + .5) * w for (_, y), w in weight.items()) / total,
+                        (4 * total / 3.14159) ** .5))
     name = path.split('/')[-1]
     if len(out) < 3:
         print(f'{name}: só {len(out)} botões achados')
         continue
-    (ax, ay, aw, ah), (bx, by, *_), (cx, cy, *_) = out
-    d = ay == by == cy
-    print(f'{name:28} x {ax:.1f} {bx:.1f} {cx:.1f}  y {ay:.1f} {by:.1f} {cy:.1f}  passos {bx - ax:.1f} {cx - bx:.1f}  '
-          f'cor {aw}x{ah}  {"ALINHADOS" if d and bx - ax == cx - bx else "DIFERENÇA"}')
+    (ax, ay, ad), (bx, by, bd), (cx, cy, cd) = out
+    ok = max(ay, by, cy) - min(ay, by, cy) < 0.25 and abs((bx - ax) - (cx - bx)) < 0.25
+    print(f'{name:28} x {ax:.2f} {bx:.2f} {cx:.2f}  y {ay:.2f} {by:.2f} {cy:.2f}  passos {bx - ax:.2f} {cx - bx:.2f}  '
+          f'D {ad:.1f} {bd:.1f} {cd:.1f}  {"ALINHADOS" if ok else "DIFERENÇA"}')

@@ -48,8 +48,7 @@ function guideGroup() {
         : `À direita (${layout}). Para o app reservar espaço à esquerda, use no GNOME Ajustes: botões da barra de título à esquerda.`);
     add('VS Code, Brave, Chromium, Claude e GTK', 'Nenhuma mudança necessária. Se você usar a barra de título ' +
         'nativa do VS Code ou do navegador, por escolha sua, os botões dela também são escondidos.');
-    add('Discord', 'Os botões dele, à direita, são escondidos. As setas ← → são da página e não podem ser movidas sem ' +
-        'modificar o Discord; os botões da AeroLights ficam logo depois delas.');
+    add('Discord', 'Ignorado: fica exatamente como é, com os botões dele.');
     return group;
 }
 
