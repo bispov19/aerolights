@@ -283,6 +283,12 @@ const tests = {
         const d = deco(win);
         settings().set_boolean('buttons-only', false);
         await sleep(300);
+        check(!settings().get_boolean('genie-enabled'), 'genie vem desligado por padrão');
+        if (!orlaOn) {
+            const off = await run();
+            check(off.max === 0, 'genie desligado: nenhum efeito', JSON.stringify(off));
+        }
+        settings().set_boolean('genie-enabled', true);
         // Devagar na primeira vez, para a captura pegar o meio do caminho.
         (orla ?? settings()).set_int(orla ? 'minimize-duration' : 'genie-duration', 1000);
         let r = await run(`genie-${orlaOn ? 'orla' : 'alone'}`);
@@ -297,11 +303,7 @@ const tests = {
         if (orlaOn) {
             orla.set_enum('minimize-effect', 1);
             r = await run();
-            check(r.max === 1 && r.names === mine, 'Orla em Escala: genie do AeroLights assume', JSON.stringify(r));
-            settings().set_boolean('genie-enabled', false);
-            r = await run();
-            check(r.max === 0, 'os dois desligados: nenhum genie', JSON.stringify(r));
-            settings().reset('genie-enabled');
+            check(r.max === 0, 'Orla em Escala: continua sendo da Orla (nenhum genie)', JSON.stringify(r));
             orla.reset('minimize-effect');
         } else {
             settings().set_boolean('genie-enabled', false);
@@ -309,11 +311,10 @@ const tests = {
             check(r.max === 0, 'genie desligado: animação do GNOME', JSON.stringify(r));
             await sleep(400);
             check(d._shadow.opacity > 0, 'sombra voltou depois da animação do GNOME');
-            settings().reset('genie-enabled');
         }
-        settings().set_boolean('buttons-only', true);
+        settings().reset('genie-enabled');
         r = await run();
-        check(r.names !== 'aerolights-genie', 'somente botões: sem genie do AeroLights', JSON.stringify(r));
+        check(r.names !== 'aerolights-genie', 'de volta ao padrão: sem genie do AeroLights', JSON.stringify(r));
         settings().reset('buttons-only');
         proc.force_exit();
         await sleep(800);

@@ -7,7 +7,6 @@
 
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {LightsPreview} from './preview.js';
@@ -29,7 +28,7 @@ export function buttonsPage(settings) {
     main.add(switchRow(settings, 'enabled', 'Ativar o AeroLights',
         'Desligado, nenhuma janela ganha botões nem sombra'));
     main.add(switchRow(settings, 'buttons-only', 'Somente botões',
-        'A AeroLights mexe só nos três botões. Desligado, valem também as abas Sombra e Genie. ' +
+        'A AeroLights mexe só nos três botões. Desligado, vale também a aba Sombra. ' +
         'Em nenhum dos casos ela altera tema, configuração ou arquivo de algum app.'));
     page.add(main);
 
@@ -95,32 +94,14 @@ export function shadowPage(settings) {
     return page;
 }
 
-/** As opções da Orla Dock, se ela estiver instalada. */
-function orlaSettings() {
-    const dirs = [GLib.get_user_data_dir(), ...GLib.get_system_data_dirs()];
-    for (const dir of dirs) {
-        const schemas = GLib.build_filenamev([dir, 'gnome-shell', 'extensions', ORLA_UUID, 'schemas']);
-        if (!GLib.file_test(GLib.build_filenamev([schemas, 'gschemas.compiled']), GLib.FileTest.EXISTS))
-            continue;
-        const schema = Gio.SettingsSchemaSource.new_from_directory(schemas,
-            Gio.SettingsSchemaSource.get_default(), false)
-            .lookup('org.gnome.shell.extensions.orla-dock', false);
-        if (schema?.has_key('minimize-effect'))
-            return new Gio.Settings({settings_schema: schema});
-    }
-    return null;
-}
-
 export function geniePage(settings, window) {
     const page = new Adw.PreferencesPage({title: 'Genie', icon_name: 'view-restore-symbolic'});
     const shell = new Gio.Settings({schema_id: 'org.gnome.shell'});
-    const orla = orlaSettings();
 
     const notice = new Adw.PreferencesGroup();
     const noticeRow = new Adw.ActionRow({
-        title: 'A Orla Dock está cuidando do genie',
-        subtitle: 'Ela está ativa e com o Gênio ligado, então o genie do AeroLights fica parado para ' +
-            'nunca haver dois ao mesmo tempo. Para usar este, mude o efeito da Orla Dock para Escala.',
+        title: 'A Orla Dock já cuida do genie',
+        subtitle: 'Enquanto ela estiver ativa, o genie da AeroLights fica parado, para nunca haver dois ao mesmo tempo.',
         subtitle_lines: 0,
     });
     noticeRow.add_prefix(new Gtk.Image({icon_name: 'dialog-information-symbolic'}));
@@ -129,33 +110,27 @@ export function geniePage(settings, window) {
 
     const group = new Adw.PreferencesGroup({
         title: 'Minimizar e restaurar',
-        description: 'A janela vai para o ícone do app na dock ou no painel. Sem ícone, vai para o centro inferior da tela. ' +
-            'Só vale com "Somente botões" desligado.',
+        description: 'A janela vai para o ícone do app na dock ou no painel. Sem ícone, vai para o centro inferior da tela.',
     });
     const enable = switchRow(settings, 'genie-enabled', 'Efeito genie',
-        'Desligado, vale a animação do GNOME (ou a da Orla Dock)');
+        'Vem desligado. Desligado, vale a animação do GNOME (ou a da Orla Dock)');
     const duration = spinRow(settings, 'genie-duration', 'Duração', 'Em milissegundos');
     group.add(enable);
     group.add(duration);
     page.add(group);
 
     const sync = () => {
-        const active = orla !== null && orla.get_enum('minimize-effect') === 0 &&
-            !shell.get_boolean('disable-user-extensions') &&
+        const active = !shell.get_boolean('disable-user-extensions') &&
             shell.get_strv('enabled-extensions').includes(ORLA_UUID) &&
             !shell.get_strv('disabled-extensions').includes(ORLA_UUID);
         notice.visible = active;
-        const only = settings.get_boolean('buttons-only');
-        enable.sensitive = !active && !only;
-        duration.sensitive = !active && !only && settings.get_boolean('genie-enabled');
+        enable.sensitive = !active;
+        duration.sensitive = !active && settings.get_boolean('genie-enabled');
     };
     const ids = [
         [shell, shell.connect('changed', sync)],
         [settings, settings.connect('changed::genie-enabled', sync)],
-        [settings, settings.connect('changed::buttons-only', sync)],
     ];
-    if (orla)
-        ids.push([orla, orla.connect('changed::minimize-effect', sync)]);
     window.connect('close-request', () => {
         ids.forEach(([object, id]) => object.disconnect(id));
         return false;

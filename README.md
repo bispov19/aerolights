@@ -35,7 +35,7 @@ Botões de janela no estilo do macOS (fechar, minimizar, maximizar) por cima de 
 - **Como no macOS:** cinza sem foco (claro ou escuro, seguindo a barra do app), símbolos só com o mouse no grupo.
 - **Controles do app escondidos**, sem restos e sem clique. Se o app já tem botões estilo macOS à esquerda, não há um segundo grupo.
 - **Perfis por aplicativo** (só deslocamento horizontal, canto ou desligar), lista de ignorados e modo de depuração.
-- **Opcionais**, com "Somente botões" desligado: sombra de janela e o genie da Orla Dock.
+- **Opcionais:** sombra de janela (com "Somente botões" desligado) e efeito genie (desligado por padrão; com a Orla Dock ativa, ela cuida do genie).
 
 ## Como cada janela é tratada
 

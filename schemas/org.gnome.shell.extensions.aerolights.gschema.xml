@@ -16,7 +16,7 @@
     <key name="buttons-only" type="b">
       <default>true</default>
       <summary>Buttons only</summary>
-      <description>Draw the three buttons and nothing else: no shadow and no Genie effect.</description>
+      <description>Draw the three buttons and no window shadow.</description>
     </key>
 
     <!-- Buttons -->
@@ -85,9 +85,9 @@
 
     <!-- Genie -->
     <key name="genie-enabled" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Genie effect when minimizing and restoring</summary>
-      <description>Ignored while Orla Dock is active with its own Genie effect.</description>
+      <description>Off by default. Ignored while Orla Dock is active: it owns the minimize animation.</description>
     </key>
     <key name="genie-duration" type="i">
       <range min="100" max="1500"/>
