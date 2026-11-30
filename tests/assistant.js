@@ -90,6 +90,7 @@ const m = P.resolveMetrics(g, {});
 check(m.size === 12 && m.gap === 8 && m.margin === 8, 'métricas: padrão do macOS');
 check(P.resolveMetrics(g, {dx: 4, size: 14}).size === 14, 'métricas: ajuste do usuário');
 check(P.profileKey(['com.microsoft.vscode'], {}) === 'vscode', 'perfil: reconhece o VS Code');
+check(P.mergedProfile('vscode', {vscode: {mode: 'native'}}).mode === undefined, 'perfil: modo antigo vira automático');
 for (const scale of [1, 1.25, 4 / 3, 1.5, 2]) {
     const {size, pitch} = M.snappedGeometry(12, 8, scale);
     const whole = v => Math.abs(v * scale - Math.round(v * scale)) < 1e-9;
