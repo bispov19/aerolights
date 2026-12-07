@@ -33,6 +33,7 @@ Botões de janela no estilo do macOS (fechar, minimizar, maximizar) por cima de 
 - **Somente botões** (padrão): a AeroLights mexe só nos três botões. Nunca escreve em tema, configuração ou arquivo de outro app.
 - **Os mesmos botões em todas as janelas**, proporcionais a um único valor D (16 px, de 12 a 32): 1,65 D entre centros, 1,2 D da borda esquerda, 1,4 D do topo. Em barras de altura comum, ficam no centro delas.
 - **Como no macOS:** cinza sem foco (claro ou escuro, seguindo a barra do app), símbolos só com o mouse no grupo.
+- **Do lado do app:** se os botões do próprio app ficam à direita (Discord, ONLYOFFICE, muitos apps com barra própria), os do AeroLights ficam à direita também, no lugar deles, na ordem minimizar, maximizar, fechar. O perfil do app pode fixar o lado (`corner`), e então o outro canto nem é lido.
 - **Controles do app escondidos**, sem restos e sem clique. Se o app já tem botões estilo macOS à esquerda, não há um segundo grupo.
 - **Perfis por aplicativo** (só deslocamento horizontal, canto ou desligar), lista de ignorados e modo de depuração.
 - **Opcionais:** sombra de janela (com "Somente botões" desligado) e efeito genie (desligado por padrão; com a Orla Dock ativa, ela cuida do genie).
@@ -48,7 +49,7 @@ A estratégia é uma só (`lib/strategy.js`): botões por cima, nativos escondid
 | VS Code, barra própria e nativa | sim |
 | Brave, abas horizontais e verticais; Firefox; Claude Desktop | sim |
 | Thunderbird (controles depois de uma barra lateral), LibreOffice, Deezer, VLC, Solaar, YouTube Music, LocalSend | sim |
-| Discord | ignorado de propósito: fica como é |
+| Discord, ONLYOFFICE e qualquer app com os botões à direita | botões à direita, no lugar dos dele (Discord: login; ONLYOFFICE: janela que imita a barra) |
 
 **Como os controles são achados** (`lib/detect.js`): o compositor só vê um retângulo, então o topo da janela é lido e procuramos o X de fechar com − e □ (ou duas setas) no mesmo passo, em qualquer lugar da barra. Um ou dois botões só valem na borda, e quando a janela não maximiza ou o GNOME está configurado assim. A leitura acontece quando a janela muda (tamanho, estado, escala, monitor, tema) e, com intervalo mínimo, quando o app redesenha. Uma medida só vale como firme depois de duas leituras iguais, e só se, com a máscara aplicada, não sobrar um X de fechar do lado de fora. `tests/fuzz.js` sorteia milhares de barras diferentes: nenhuma pode sair errada.
 
@@ -100,7 +101,7 @@ Com a extensão ligada, `./scripts/geometry.sh` mostra a posição e o tamanho d
 ## Limitações conhecidas
 
 - **Espaço do app:** o Shell não consegue empurrar o conteúdo de um app. Por isso os controles nativos ficam ligados e à esquerda (`close,minimize,maximize:`): o espaço deles vira o nosso.
-- **Discord** é ignorado: a página não deixa espaço à esquerda, e mudar isso exigiria modificá-lo. Para usar os botões nele mesmo assim, mude o modo em **Apps**.
+- **Discord na primeira abertura:** a página desenha os controles uns 3 s depois de a janela abrir; até a leitura seguinte, eles podem aparecer por um instante. Da segunda vez em diante, a posição já é lembrada.
 - **Controles sem X de fechar** (desenho totalmente próprio) não são reconhecidos: os nossos botões aparecem num espaço livre, e os do app continuam visíveis.
 - **Altura:** as barras dos apps vão de 33 a 47 px, e a extensão não pode mudá-las; os botões ficam no centro da barra de cada um.
 - **Conteúdo colado nos controles** (ex.: aba do Brave a 103 px): o grupo recua para a esquerda até caber, sem mudar o espaço entre os botões.

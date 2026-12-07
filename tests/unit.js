@@ -28,8 +28,10 @@ check(P.resolveMetrics({size: 20}, {dx: 4, size: 14, spacing: 2, dy: 9}).size ==
     P.resolveMetrics({size: 20}, {dy: 9}).dy === 0, 'perfil: só desloca na horizontal');
 check(P.profileKey(['com.microsoft.vscode'], {}) === 'vscode', 'perfil: reconhece o VS Code');
 check(P.mergedProfile('vscode', {vscode: {mode: 'native'}}).mode === undefined, 'perfil: modo antigo vira automático');
-check(P.mergedProfile('discord', {}).mode === 'off' && P.mergedProfile('discord', {discord: {mode: 'auto'}}).mode === 'auto',
-    'perfil: Discord ignorado por padrão');
+check(P.resolveMetrics({size: 16}, P.mergedProfile('discord', {})).corner === 'right' &&
+    P.resolveMetrics({size: 16}, P.mergedProfile('onlyoffice', {})).corner === 'right' &&
+    P.profileKey(['org.onlyoffice.desktopeditors'], {}) === 'onlyoffice' &&
+    P.resolveMetrics({size: 16}, {}).corner === null, 'perfil: Discord e ONLYOFFICE à direita; os outros no lado do app');
 for (const scale of [1, 1.25, 4 / 3, 1.5, 2]) {
     const {size, pitch} = M.snappedGeometry(16, 26, scale);
     const whole = v => Math.abs(v * scale - Math.round(v * scale)) < 1e-9;

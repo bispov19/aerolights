@@ -48,7 +48,8 @@ function guideGroup() {
         : `À direita (${layout}). Para o app reservar espaço à esquerda, use no GNOME Ajustes: botões da barra de título à esquerda.`);
     add('VS Code, Brave, Chromium, Claude e GTK', 'Nenhuma mudança necessária. Se você usar a barra de título ' +
         'nativa do VS Code ou do navegador, por escolha sua, os botões dela também são escondidos.');
-    add('Discord', 'Ignorado: fica exatamente como é, com os botões dele.');
+    add('Apps com botões à direita', 'Discord, ONLYOFFICE e qualquer outro com os botões à direita: os da AeroLights ficam à ' +
+        'direita também, no lugar dos dele, na ordem minimizar, maximizar, fechar. No Discord as setas ← → não são tocadas.');
     return group;
 }
 
@@ -91,9 +92,13 @@ function profilesGroup(settings, window) {
         mode.connect('notify::selected', () => write(key, {mode: MODES[mode.selected]}));
         row.add_row(mode);
 
-        const corner = new Adw.ComboRow({title: 'Canto', model: Gtk.StringList.new(['Esquerdo', 'Direito'])});
-        corner.selected = profile.corner === 'right' ? 1 : 0;
-        corner.connect('notify::selected', () => write(key, {corner: corner.selected ? 'right' : 'left'}));
+        const sides = [null, 'left', 'right'];
+        const corner = new Adw.ComboRow({
+            title: 'Lado', subtitle: 'Automático: o lado dos botões do próprio app',
+            model: Gtk.StringList.new(['Automático', 'Esquerdo', 'Direito']),
+        });
+        corner.selected = Math.max(0, sides.indexOf(profile.corner ?? null));
+        corner.connect('notify::selected', () => write(key, {corner: sides[corner.selected]}));
         row.add_row(corner);
 
         for (const [field, title, min, max, fallback] of [

@@ -341,7 +341,8 @@ const tests = {
     async opening() {
         const list = (GLib.getenv('AL_APPS') ?? '[]') !== '[]' ? JSON.parse(GLib.getenv('AL_APPS'))
             : [{name: 'editor', argv: ['gnome-text-editor', '--standalone']},
-                {name: 'relayout', argv: ['gjs', '-m', `${GLib.getenv('AL_TESTS')}/fixture-relayout.js`, '60']}];
+                {name: 'relayout', argv: ['gjs', '-m', `${GLib.getenv('AL_TESTS')}/fixture-relayout.js`, '60']},
+                {name: 'controles à direita', argv: ['gjs', '-m', `${GLib.getenv('AL_TESTS')}/fixture-right.js`]}];
         for (const pass of ['primeira vez', 'de novo']) {
             for (const {name, argv, env, wait} of list) {
                 const frames = [];
@@ -607,6 +608,19 @@ const tests = {
             await strips('');
             if (native !== undefined)
                 check((g.native?.side ?? 'none') === native, `app ${name}: nativos ${native}`, JSON.stringify(g.native));
+            {
+                // Lado: o dos controles do app. À direita, o fechar na ponta e nada
+                // à esquerda de onde os controles dele começavam.
+                const lights = Object.fromEntries(d._lights.lights.map(l => [l.kind, l.get_transformed_extents().origin.x]));
+                const fr = w.get_frame_rect();
+                const right = (g.native?.side ?? 'left') === 'right';
+                const start = right ? fr.x + fr.width - d._stripWidth + d._controls.right.area.x1 : 0;
+                const groupX = d._lights.get_transformed_extents().origin.x + d._lights.inset.x;
+                check(right ? lights.minimize < lights.maximize && lights.maximize < lights.close &&
+                    groupX >= start - 0.5 && lights.close > fr.x + fr.width - 40
+                    : lights.close < lights.minimize && lights.minimize < lights.maximize && groupX < fr.x + 120,
+                `app ${name}: botões do lado ${right ? 'direito' : 'esquerdo'}, na ordem certa`, JSON.stringify({lights, start, groupX}));
+            }
             await shot(`app-${name}`);
             const mouse = new Mouse();
             if (d._mask) {
@@ -691,10 +705,13 @@ const tests = {
             await sleep(2600);
             const d = deco(w), f = w.get_frame_rect();
             log('SWEEP', name, JSON.stringify({cls: w.get_wm_class(), ...d?.describe()}));
-            const i = await readStrip(w, 0, f.width, Math.min(80, f.height));
-            if (i) {
-                GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(i.data), GdkPixbuf.Colorspace.RGB, i.channels === 4,
-                    8, i.width, i.height, i.stride).savev(`${OUT}/raw-${name}.png`, 'png', [], []);
+            // O leitor vai até 220 × 72: as duas pontas da barra.
+            for (const [side, dx] of [['left', 0], ['right', Math.max(0, f.width - 220)]]) {
+                const i = await readStrip(w, dx, Math.min(220, f.width), Math.min(72, f.height));
+                if (i) {
+                    GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(i.data), GdkPixbuf.Colorspace.RGB, i.channels === 4,
+                        8, i.width, i.height, i.stride).savev(`${OUT}/raw-${name}-${side}.png`, 'png', [], []);
+                }
             }
             await shot(`sweep-${name}`);
             for (const a of global.get_window_actors())
@@ -712,7 +729,8 @@ const tests = {
         if (GLib.getenv('AL_SCALES'))
             await setScales();
         const list = (GLib.getenv('AL_APPS') ?? '[]') !== '[]' ? JSON.parse(GLib.getenv('AL_APPS'))
-            : [{name: 'editor', argv: ['gnome-text-editor', '--standalone']}];
+            : [{name: 'editor', argv: ['gnome-text-editor', '--standalone']},
+                {name: 'controles à direita', argv: ['gjs', '-m', `${GLib.getenv('AL_TESTS')}/fixture-right.js`]}];
         for (const {name, argv, env, wait} of list) {
             const r = await spawn(argv, null, env);
             await sleep(wait ?? 2500);
@@ -724,7 +742,9 @@ const tests = {
             const base = deco(w).describe();
             const same = label => {
                 const now = deco(w).describe();
-                check(Math.abs(now.buttons.x - base.buttons.x) < 1 && now.native?.side === base.native?.side &&
+                // À direita, o que não muda é a distância até a borda direita.
+                const fromEdge = d => (d.native?.side === 'right' ? d.frame[2] - d.buttons.x : d.buttons.x);
+                check(Math.abs(fromEdge(now) - fromEdge(base)) < 1 && now.native?.side === base.native?.side &&
                     Math.abs(now.buttons.centerY - (now.native?.cy ?? now.buttons.centerY)) < 1,
                 `stress ${name}: ${label}`, JSON.stringify(now));
             };
